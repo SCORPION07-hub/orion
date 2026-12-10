@@ -1,0 +1,28 @@
+sim_r1_nulos.py — seed 7 — R_ds=100 N_rep=200 T=10d D=15min
+--- S-N1 (0s) ---
+  a_uniform_shuffle      FP=0.160 p_medio=0.500 KS_D=0.126 (crit 0.136) ev_obs=-0.0976
+  a_uniform_instant      FP=0.170 p_medio=0.507 KS_D=0.125 (crit 0.136) ev_obs=-0.0976
+  b_circular             FP=0.050 p_medio=0.503 KS_D=0.069 (crit 0.136) ev_obs=-0.0976
+  c_blockperm_shuffle    FP=0.040 p_medio=0.504 KS_D=0.059 (crit 0.136) ev_obs=-0.0976
+  c_blockperm_instant    FP=0.040 p_medio=0.504 KS_D=0.058 (crit 0.136) ev_obs=-0.0976
+--- S-N2 (12s) ---
+  a_uniform_shuffle      FP=0.130 p_medio=0.518 KS_D=0.151 (crit 0.136) ev_obs=-0.1027
+  a_uniform_instant      FP=0.150 p_medio=0.519 KS_D=0.156 (crit 0.136) ev_obs=-0.1027
+  b_circular             FP=0.030 p_medio=0.498 KS_D=0.074 (crit 0.136) ev_obs=-0.1027
+  c_blockperm_shuffle    FP=0.020 p_medio=0.495 KS_D=0.074 (crit 0.136) ev_obs=-0.1027
+  c_blockperm_instant    FP=0.020 p_medio=0.500 KS_D=0.075 (crit 0.136) ev_obs=-0.1027
+--- S-N3 (25s) ---
+  a_uniform_shuffle      FP=0.310 p_medio=0.360 KS_D=0.291 (crit 0.136) ev_obs=-0.0650
+  a_uniform_instant      FP=0.160 p_medio=0.527 KS_D=0.166 (crit 0.136) ev_obs=-0.0650
+  b_circular             FP=0.060 p_medio=0.512 KS_D=0.106 (crit 0.136) ev_obs=-0.0650
+  c_blockperm_shuffle    FP=0.180 p_medio=0.323 KS_D=0.277 (crit 0.136) ev_obs=-0.0650
+  c_blockperm_instant    FP=0.060 p_medio=0.506 KS_D=0.066 (crit 0.136) ev_obs=-0.0650
+
+Diagnostico estrutural (S-N2, 1 dataset, n=1181): obs ac1=0.543 max_simult=15 sinais/dia=[424, 62, 66, 57, 242, 70, 57, 56, 90, 57]
+  a_uniform_shuffle      ac1_replica=0.071 max_simult=9.6 (obs 0.543/15)
+  a_uniform_instant      ac1_replica=0.066 max_simult=9.2 (obs 0.543/15)
+  b_circular             ac1_replica=0.543 max_simult=15.0 (obs 0.543/15)
+  c_blockperm_shuffle    ac1_replica=0.543 max_simult=15.0 (obs 0.543/15)
+  c_blockperm_instant    ac1_replica=0.543 max_simult=15.0 (obs 0.543/15)
+tempo total: 38.5s
+CSVs: results/sim_r1_nulos.csv (+_detalhe)

@@ -1,0 +1,274 @@
+{
+  "entries": [
+    {
+      "checkpoint_id": "56ac1d25-0aee-4df9-9eef-c5fc643ba2bd",
+      "created_at": "2026-12-07T14:44:35.887428Z",
+      "integrity_report_id": "24ac8513-1229-4a60-9e90-48f72387a781",
+      "last_record_hash": "ece03b06a335740bff4d62b639d075580936513c3cec3cec7e9759c26afc97de",
+      "last_row_id": "7b89a21a-33de-404d-8879-d2f4c834e886",
+      "last_seq": 3,
+      "rows": 3,
+      "table": "approvals"
+    },
+    {
+      "checkpoint_id": "56ac1d25-0aee-4df9-9eef-c5fc643ba2bd",
+      "created_at": "2026-12-07T14:44:35.887537Z",
+      "integrity_report_id": "24ac8513-1229-4a60-9e90-48f72387a781",
+      "last_record_hash": "29a10cc5b3cb5063c06167f7378da12d946648d2d4bbedbb436fbc5239857beb",
+      "last_row_id": "trend_rsi_breakout/v2.0.0",
+      "last_seq": 3,
+      "rows": 3,
+      "table": "strategy_versions"
+    },
+    {
+      "checkpoint_id": "56ac1d25-0aee-4df9-9eef-c5fc643ba2bd",
+      "created_at": "2026-12-07T14:44:35.887593Z",
+      "integrity_report_id": "24ac8513-1229-4a60-9e90-48f72387a781",
+      "last_record_hash": "2570ebe12c8d0a5d67443e45db41033b45f57d929139e1dde480b65fe5631886",
+      "last_row_id": 3,
+      "last_seq": 3,
+      "rows": 3,
+      "table": "strategy_states"
+    },
+    {
+      "checkpoint_id": "56ac1d25-0aee-4df9-9eef-c5fc643ba2bd",
+      "created_at": "2026-12-07T14:44:35.887611Z",
+      "integrity_report_id": "24ac8513-1229-4a60-9e90-48f72387a781",
+      "last_record_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "last_row_id": null,
+      "last_seq": 0,
+      "rows": 0,
+      "table": "contexts"
+    },
+    {
+      "checkpoint_id": "56ac1d25-0aee-4df9-9eef-c5fc643ba2bd",
+      "created_at": "2026-12-07T14:44:35.887627Z",
+      "integrity_report_id": "24ac8513-1229-4a60-9e90-48f72387a781",
+      "last_record_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "last_row_id": null,
+      "last_seq": 0,
+      "rows": 0,
+      "table": "hypotheses"
+    },
+    {
+      "checkpoint_id": "56ac1d25-0aee-4df9-9eef-c5fc643ba2bd",
+      "created_at": "2026-12-07T14:44:35.887643Z",
+      "integrity_report_id": "24ac8513-1229-4a60-9e90-48f72387a781",
+      "last_record_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "last_row_id": null,
+      "last_seq": 0,
+      "rows": 0,
+      "table": "hypothesis_states"
+    },
+    {
+      "checkpoint_id": "56ac1d25-0aee-4df9-9eef-c5fc643ba2bd",
+      "created_at": "2026-12-07T14:44:35.887658Z",
+      "integrity_report_id": "24ac8513-1229-4a60-9e90-48f72387a781",
+      "last_record_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "last_row_id": null,
+      "last_seq": 0,
+      "rows": 0,
+      "table": "experiments"
+    },
+    {
+      "checkpoint_id": "56ac1d25-0aee-4df9-9eef-c5fc643ba2bd",
+      "created_at": "2026-12-07T14:44:35.887671Z",
+      "integrity_report_id": "24ac8513-1229-4a60-9e90-48f72387a781",
+      "last_record_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "last_row_id": null,
+      "last_seq": 0,
+      "rows": 0,
+      "table": "trades"
+    },
+    {
+      "checkpoint_id": "56ac1d25-0aee-4df9-9eef-c5fc643ba2bd",
+      "created_at": "2026-12-07T14:44:35.887684Z",
+      "integrity_report_id": "24ac8513-1229-4a60-9e90-48f72387a781",
+      "last_record_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "last_row_id": null,
+      "last_seq": 0,
+      "rows": 0,
+      "table": "evaluations"
+    },
+    {
+      "checkpoint_id": "56ac1d25-0aee-4df9-9eef-c5fc643ba2bd",
+      "created_at": "2026-12-07T14:44:35.887701Z",
+      "integrity_report_id": "24ac8513-1229-4a60-9e90-48f72387a781",
+      "last_record_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "last_row_id": null,
+      "last_seq": 0,
+      "rows": 0,
+      "table": "learnings"
+    },
+    {
+      "checkpoint_id": "56ac1d25-0aee-4df9-9eef-c5fc643ba2bd",
+      "created_at": "2026-12-07T14:44:35.887714Z",
+      "integrity_report_id": "24ac8513-1229-4a60-9e90-48f72387a781",
+      "last_record_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "last_row_id": null,
+      "last_seq": 0,
+      "rows": 0,
+      "table": "recommendations"
+    },
+    {
+      "checkpoint_id": "56ac1d25-0aee-4df9-9eef-c5fc643ba2bd",
+      "created_at": "2026-12-07T14:44:35.887728Z",
+      "integrity_report_id": "24ac8513-1229-4a60-9e90-48f72387a781",
+      "last_record_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "last_row_id": null,
+      "last_seq": 0,
+      "rows": 0,
+      "table": "performance"
+    },
+    {
+      "checkpoint_id": "56ac1d25-0aee-4df9-9eef-c5fc643ba2bd",
+      "created_at": "2026-12-07T14:44:35.887779Z",
+      "integrity_report_id": "24ac8513-1229-4a60-9e90-48f72387a781",
+      "last_record_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "last_row_id": null,
+      "last_seq": 0,
+      "rows": 0,
+      "table": "analysis_reports"
+    },
+    {
+      "checkpoint_id": "56ac1d25-0aee-4df9-9eef-c5fc643ba2bd",
+      "created_at": "2026-12-07T14:44:35.887820Z",
+      "integrity_report_id": "24ac8513-1229-4a60-9e90-48f72387a781",
+      "last_record_hash": "f03b599eb876266f0ceaa7057b0a7e8836b2a1a682e0bacd32c489521fee1ae8",
+      "last_row_id": "24ac8513-1229-4a60-9e90-48f72387a781",
+      "last_seq": 4,
+      "rows": 4,
+      "table": "integrity_reports"
+    },
+    {
+      "checkpoint_id": "7af95d9d-8699-4b67-8d75-fc6ec83e4cc4",
+      "created_at": "2026-12-08T00:57:19.552355Z",
+      "integrity_report_id": "efc8bb56-f4ca-4878-95cb-03fde2fc6a50",
+      "last_record_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "last_row_id": null,
+      "last_seq": 0,
+      "rows": 0,
+      "table": "approval_consumptions"
+    },
+    {
+      "checkpoint_id": "7af95d9d-8699-4b67-8d75-fc6ec83e4cc4",
+      "created_at": "2026-12-08T00:57:19.552695Z",
+      "integrity_report_id": "efc8bb56-f4ca-4878-95cb-03fde2fc6a50",
+      "last_record_hash": "8fb0a75ff95323275cab9c8dca2a345c02606bd38cefd13e89cab60bdef92476",
+      "last_row_id": "efc8bb56-f4ca-4878-95cb-03fde2fc6a50",
+      "last_seq": 5,
+      "rows": 5,
+      "table": "integrity_reports"
+    },
+    {
+      "checkpoint_id": "cefd9c7b-1656-404b-bbd9-6813169a0860",
+      "created_at": "2026-12-08T01:25:12.014121Z",
+      "integrity_report_id": "91c76267-9455-44b1-8df6-56c703b23d94",
+      "last_record_hash": "ae20851ebadc159de496e2adba3fdaabee30ccea2df60af64c4841f293604c6e",
+      "last_row_id": "91c76267-9455-44b1-8df6-56c703b23d94",
+      "last_seq": 6,
+      "rows": 6,
+      "table": "integrity_reports"
+    },
+    {
+      "checkpoint_id": "67a164b8-38a1-45bb-8b3c-1407e0c0214d",
+      "created_at": "2026-12-08T02:30:01.679366Z",
+      "integrity_report_id": "29ac3843-2bc4-41fe-ae31-c9b69781808a",
+      "last_record_hash": "15d180ceda105dd4aab4a7e3d3294d7199b4d96b670bc01b8183f502aecc692a",
+      "last_row_id": "74998a32-3bf3-4d04-aff5-27ae9e44d8c2",
+      "last_seq": 21014,
+      "rows": 21014,
+      "table": "contexts"
+    },
+    {
+      "checkpoint_id": "67a164b8-38a1-45bb-8b3c-1407e0c0214d",
+      "created_at": "2026-12-08T02:30:01.679468Z",
+      "integrity_report_id": "29ac3843-2bc4-41fe-ae31-c9b69781808a",
+      "last_record_hash": "ce5e979c64eeb5ef196967be54bd79db5e7f65f47dccfab4c184d7fc8644aa1a",
+      "last_row_id": "c921fdcc-b3d7-4bd7-9356-b8e8f9179f09",
+      "last_seq": 17,
+      "rows": 17,
+      "table": "hypotheses"
+    },
+    {
+      "checkpoint_id": "67a164b8-38a1-45bb-8b3c-1407e0c0214d",
+      "created_at": "2026-12-08T02:30:01.679512Z",
+      "integrity_report_id": "29ac3843-2bc4-41fe-ae31-c9b69781808a",
+      "last_record_hash": "db795ec6204b511e85920ec8fe50de598b9f81b4a17b24beb4baffbcc8e863fa",
+      "last_row_id": 17,
+      "last_seq": 17,
+      "rows": 17,
+      "table": "hypothesis_states"
+    },
+    {
+      "checkpoint_id": "67a164b8-38a1-45bb-8b3c-1407e0c0214d",
+      "created_at": "2026-12-08T02:30:01.679559Z",
+      "integrity_report_id": "29ac3843-2bc4-41fe-ae31-c9b69781808a",
+      "last_record_hash": "2e45e88ff7a17b07000ba301e572d9a2c13f8294a2f6a913af23de286a5b5e93",
+      "last_row_id": "8dc7c7cc-1adc-5495-a333-bdf4628f07c5",
+      "last_seq": 15,
+      "rows": 15,
+      "table": "experiments"
+    },
+    {
+      "checkpoint_id": "67a164b8-38a1-45bb-8b3c-1407e0c0214d",
+      "created_at": "2026-12-08T02:30:01.679661Z",
+      "integrity_report_id": "29ac3843-2bc4-41fe-ae31-c9b69781808a",
+      "last_record_hash": "c9c19682a961a185439c23dfbc14118e6d5696906332f6d3cb224b137b55e1ae",
+      "last_row_id": "3bd9c4c3-c1d0-455c-b200-8f8ad998be80",
+      "last_seq": 779,
+      "rows": 779,
+      "table": "trades"
+    },
+    {
+      "checkpoint_id": "67a164b8-38a1-45bb-8b3c-1407e0c0214d",
+      "created_at": "2026-12-08T02:30:01.679742Z",
+      "integrity_report_id": "29ac3843-2bc4-41fe-ae31-c9b69781808a",
+      "last_record_hash": "0067f04f18d83705748f0e0d6d08438550723b313cf5ea5261570eca7c8aae14",
+      "last_row_id": "0c78043b-cb36-4210-8615-051f7e063a0f",
+      "last_seq": 15,
+      "rows": 15,
+      "table": "evaluations"
+    },
+    {
+      "checkpoint_id": "67a164b8-38a1-45bb-8b3c-1407e0c0214d",
+      "created_at": "2026-12-08T02:30:01.679829Z",
+      "integrity_report_id": "29ac3843-2bc4-41fe-ae31-c9b69781808a",
+      "last_record_hash": "6a99afb30cfa5efe5c5e20713f22d2a274433d7710b47b0116c50db2882bff30",
+      "last_row_id": "cbc86d03-1d4a-4cb0-9528-c12cdce3c078",
+      "last_seq": 28,
+      "rows": 28,
+      "table": "learnings"
+    },
+    {
+      "checkpoint_id": "67a164b8-38a1-45bb-8b3c-1407e0c0214d",
+      "created_at": "2026-12-08T02:30:01.679885Z",
+      "integrity_report_id": "29ac3843-2bc4-41fe-ae31-c9b69781808a",
+      "last_record_hash": "2686e26a906e7484c28ef3874a1db52589f6de7783cf3cf8188871e441c4035c",
+      "last_row_id": "2651b0f9-8586-4839-8388-5952d3f08daa",
+      "last_seq": 7,
+      "rows": 7,
+      "table": "recommendations"
+    },
+    {
+      "checkpoint_id": "67a164b8-38a1-45bb-8b3c-1407e0c0214d",
+      "created_at": "2026-12-08T02:30:01.679944Z",
+      "integrity_report_id": "29ac3843-2bc4-41fe-ae31-c9b69781808a",
+      "last_record_hash": "acaf0cc8d69dcc5782a607779cffc9424715874f6153730fe9442abcb1a360e0",
+      "last_row_id": "f80ca6c8-22b8-4663-94ad-777d2eee0f00",
+      "last_seq": 15,
+      "rows": 15,
+      "table": "performance"
+    },
+    {
+      "checkpoint_id": "67a164b8-38a1-45bb-8b3c-1407e0c0214d",
+      "created_at": "2026-12-08T02:30:01.679995Z",
+      "integrity_report_id": "29ac3843-2bc4-41fe-ae31-c9b69781808a",
+      "last_record_hash": "fb21ed407c96620cd15d5e85fa5af698b33329494c36254d73f8f2df972b9c22",
+      "last_row_id": "29ac3843-2bc4-41fe-ae31-c9b69781808a",
+      "last_seq": 7,
+      "rows": 7,
+      "table": "integrity_reports"
+    }
+  ]
+}

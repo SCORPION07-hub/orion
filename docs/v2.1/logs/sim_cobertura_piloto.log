@@ -1,0 +1,33 @@
+sim_cobertura_piloto.py — seed 7 — R=500 T=30d resamples=2000 — VERSAO REDUZIDA (§4.4: R=1000, 12m, 9 cen.)
+--- S0 (6s) ---
+  wilson_ingenuo     cob=0.374 FP=0.000 larg=0.0142
+  wilson_subamostra  cob=0.914 FP=0.000 larg=0.0551
+  bb_dia             cob=0.908 FP=0.000 larg=0.0461
+  bb_6h              cob=0.908 FP=0.000 larg=0.0467
+  bb_semana          cob=0.782 FP=0.000 larg=0.0399
+--- S2 (12s) ---
+  wilson_ingenuo     cob=0.392 FP=0.994 larg=0.0141
+  wilson_subamostra  cob=0.898 FP=0.840 larg=0.0544
+  bb_dia             cob=0.878 FP=0.932 larg=0.0453
+  bb_6h              cob=0.892 FP=0.936 larg=0.0458
+  bb_semana          cob=0.788 FP=0.928 larg=0.0396
+--- S3 (17s) ---
+  wilson_ingenuo     cob=0.394 FP=0.272 larg=0.0142
+  wilson_subamostra  cob=0.908 FP=0.038 larg=0.0548
+  bb_dia             cob=0.888 FP=0.066 larg=0.0459
+  bb_6h              cob=0.908 FP=0.050 larg=0.0463
+  bb_semana          cob=0.824 FP=0.084 larg=0.0416
+--- S4 (23s) ---
+  wilson_ingenuo     cob=0.238 FP=0.000 larg=0.0142
+  wilson_subamostra  cob=0.726 FP=0.000 larg=0.0551
+  bb_dia             cob=0.876 FP=0.000 larg=0.0753
+  bb_6h              cob=0.864 FP=0.000 larg=0.0702
+  bb_semana          cob=0.802 FP=0.000 larg=0.0676
+--- S7 (29s) ---
+  wilson_ingenuo     cob=0.042 FP=0.162 larg=0.0141
+  wilson_subamostra  cob=0.196 FP=0.120 larg=0.0548
+  bb_dia             cob=0.516 FP=0.060 larg=0.1446
+  bb_6h              cob=0.320 FP=0.088 larg=0.0855
+  bb_semana          cob=0.694 FP=0.038 larg=0.2406
+tempo total: 29.4s
+CSVs: results/sim_cobertura_piloto.csv (+_detalhe)

@@ -1,0 +1,85 @@
+sim_amostra_cenarios.py — seed mestra 7 — numpy 2.5.5
+DAYS=180 R=400 D=15min q=0.8 trades/dia=5 n/replica=900
+seeds por cenario (derivadas da mestra 7): {'a': 1201125462, 'b': 3618983171, 'b2': 3831650445, 'c': 3842200183, 'c2': 1956387801, 'd': 1370054118, 'd2': 3982170502, 'e': 948622859}
+
+== R0. Cenario-limite: 1 decisao/min (reproducao V2.1) ==
+lag  1: analitico=0.7662 empirico=0.7663 dif=+0.0001
+lag  2: analitico=0.6675 empirico=0.6674 dif=-0.0000
+lag  3: analitico=0.5903 empirico=0.5902 dif=-0.0001
+lag  5: analitico=0.4646 empirico=0.4647 dif=+0.0001
+lag 10: analitico=0.2163 empirico=0.2161 dif=-0.0003
+lag 14: analitico=0.0425 empirico=0.0418 dif=-0.0006
+lag 15: analitico=0.0000 empirico=-0.0006 dif=-0.0006
+lag 30: analitico=0.0000 empirico=0.0011 dif=+0.0011
+p_cond empirico=0.4994 (esperado 0,5)
+sum_rho analitico=4.9955 inflacao analitica=10.9911 (V2.1: 4,9955 / 10,99)
+n=150: inflacao empirica=10.60 prevista (finita)=10.65 (V2.1: n=150 -> 10,60; V2: 10,22)
+n=1500: inflacao empirica=10.74 prevista (finita)=10.96 (V2.1: n=150 -> 10,60; V2: 10,22)
+nao-sobrepostas (1/15min): corr lag1=0.0010 (esperado ~0)
+
+== (a) espacadas 5/dia == (seed 1201125462)
+p_medio=0.4997 K_trunc=0 F_trunc=1.000 F30=1.007 F50=1.001 F100=0.985 F200=0.942 div_emp=0.961 (+-0.068)
+  rho_1=-0.0017 (SE~0.0017)
+  rho_2=-0.0002 (SE~0.0017)
+  rho_3=+0.0013 (SE~0.0017)
+  rho_5=-0.0000 (SE~0.0017)
+  rho_10=-0.0002 (SE~0.0017)
+
+== (b) concentradas 2h == (seed 3618983171)
+p_medio=0.5001 K_trunc=0 F_trunc=1.000 F30=0.982 F50=0.981 F100=0.980 F200=0.980 div_emp=1.001 (+-0.071)
+  rho_1=+0.0003 (SE~0.0017)
+  rho_2=-0.0009 (SE~0.0017)
+  rho_3=-0.0009 (SE~0.0017)
+  rho_5=-0.0015 (SE~0.0017)
+  rho_10=-0.0012 (SE~0.0017)
+
+== (b2) concentradas 2h + drift local == (seed 3831650445)
+p_medio=0.4982 K_trunc=4 F_trunc=1.159 F30=1.140 F50=1.114 F100=1.124 F200=1.123 div_emp=1.112 (+-0.079)
+  rho_1=+0.0316 (SE~0.0017)
+  rho_2=+0.0257 (SE~0.0017)
+  rho_3=+0.0153 (SE~0.0017)
+  rho_5=-0.0009 (SE~0.0017)
+  rho_10=+0.0004 (SE~0.0017)
+
+== (c) rajadas 1-3min == (seed 3842200183)
+p_medio=0.5025 K_trunc=4 F_trunc=3.183 F30=3.182 F50=3.176 F100=3.245 F200=3.312 div_emp=3.303 (+-0.234)
+  rho_1=+0.5404 (SE~0.0017)
+  rho_2=+0.3189 (SE~0.0017)
+  rho_3=+0.1681 (SE~0.0017)
+  rho_5=+0.0023 (SE~0.0017)
+  rho_10=-0.0026 (SE~0.0017)
+
+== (c2) rajadas 1min == (seed 1956387801)
+p_medio=0.4987 K_trunc=4 F_trunc=3.712 F30=3.762 F50=3.840 F100=3.837 F200=3.708 div_emp=3.470 (+-0.246)
+  rho_1=+0.6135 (SE~0.0017)
+  rho_2=+0.4025 (SE~0.0017)
+  rho_3=+0.2374 (SE~0.0017)
+  rho_5=-0.0008 (SE~0.0017)
+  rho_10=+0.0006 (SE~0.0017)
+
+== (e) drift dia+semana == (seed 948622859)
+p_medio=0.5018 K_trunc=32 F_trunc=2.485 F30=2.467 F50=2.508 F100=2.515 F200=2.494 div_emp=2.467 (+-0.175)
+  rho_1=+0.0985 (SE~0.0017)
+  rho_2=+0.0788 (SE~0.0017)
+  rho_3=+0.0627 (SE~0.0017)
+  rho_5=+0.0275 (SE~0.0017)
+  rho_10=+0.0249 (SE~0.0017)
+
+== (d) regimes trend-following == (seed 1370054118)
+p_medio=0.6024 K_trunc=28 F_trunc=1.744 F30=1.755 F50=1.865 F100=1.955 F200=1.976 div_emp=1.986 (+-0.141)
+  rho_1=+0.0437 (SE~0.0017)
+  rho_2=+0.0387 (SE~0.0017)
+  rho_3=+0.0303 (SE~0.0017)
+  rho_5=+0.0151 (SE~0.0017)
+  rho_10=+0.0123 (SE~0.0017)
+
+== (d2) regimes, direcao aleatoria == (seed 3982170502)
+p_medio=0.5009 K_trunc=0 F_trunc=1.000 F30=0.997 F50=1.006 F100=0.967 F200=0.972 div_emp=0.966 (+-0.068)
+  rho_1=+0.0004 (SE~0.0017)
+  rho_2=-0.0030 (SE~0.0017)
+  rho_3=-0.0014 (SE~0.0017)
+  rho_5=-0.0012 (SE~0.0017)
+  rho_10=+0.0004 (SE~0.0017)
+
+tempo total: 56.8s
+CSV: results/sim_amostra_cenarios_resumo.csv, _correlograma.csv, _referencia.csv

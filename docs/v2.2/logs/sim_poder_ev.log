@@ -1,0 +1,197 @@
+sim_poder_ev.py — seed mestra 7 — numpy 2.5.5
+Python 3.12.3 — alfa unilateral 0,05 — D=15 min
+
+== 0. Verificacao do quantil t implementado ==
+t0.95 df=10: calculado=1.8125 ref=1.8125
+t0.95 df=30: calculado=1.6973 ref=1.6973
+t0.95 df=100: calculado=1.6602 ref=1.6602
+t0.95 df=1000: calculado=1.6464 ref=1.6464
+
+== A. Divisores de n_efetivo por espacamento (D=15 min) ==
+espacamento  1 min: divisor=10.99  [1 decisao/min (V2.1, executado)]
+espacamento  2 min: divisor=5.59  [1 decisao/2 min (derivado)]
+espacamento  5 min: divisor=2.36  [1 decisao/5 min (derivado)]
+espacamento 15 min: divisor=1.00  [1 decisao/15 min nao-sobrepostas (executado V2.1)]
+divisor conservador V2.1: 15,00 (usado como sensibilidade)
+
+== B1. Ancora: QFIX e=0 p_cond=0,58 (EV=4,4%) ==
+EV=4.40%  sigma0=0.8944 sigma1=0.8884
+binomial exato n=2543: crit=1455 poder=0.7943
+binomial exato n=2551: crit=1459 poder=0.8012
+binomial exato n=2555: crit=1462 poder=0.7933
+teste de EV (aprox. normal c/ critico t): n80=2544 n90=3519
+
+== B2. Grade por vantagem economica: n_efetivo p/ poder 80/90 ==
+QFIX  e=0.00 EV=0.5% -> p_cond=0.5583 n80=197,757 n90=273,890
+QFIX  e=0.00 EV=1.0% -> p_cond=0.5611 n80=49,418 n90=68,433
+QFIX  e=0.00 EV=2.0% -> p_cond=0.5667 n80=12,343 n90=17,087
+QFIX  e=0.00 EV=4.0% -> p_cond=0.5778 n80=3,080 n90=4,260
+QFIX  e=0.02 EV=0.5% -> p_cond=0.5584 n80=193,800 n90=268,410
+QFIX  e=0.02 EV=1.0% -> p_cond=0.5612 n80=48,429 n90=67,063
+QFIX  e=0.02 EV=2.0% -> p_cond=0.5669 n80=12,096 n90=16,745
+QFIX  e=0.02 EV=4.0% -> p_cond=0.5782 n80=3,018 n90=4,175
+QFIX  e=0.05 EV=0.5% -> p_cond=0.5585 n80=187,865 n90=260,188
+QFIX  e=0.05 EV=1.0% -> p_cond=0.5614 n80=46,945 n90=65,007
+QFIX  e=0.05 EV=2.0% -> p_cond=0.5673 n80=11,725 n90=16,231
+QFIX  e=0.05 EV=4.0% -> p_cond=0.5789 n80=2,925 n90=4,046
+QUNI  e=0.00 EV=0.5% -> p_cond=0.5583 n80=198,216 n90=274,526
+QUNI  e=0.00 EV=1.0% -> p_cond=0.5611 n80=49,533 n90=68,592
+QUNI  e=0.00 EV=2.0% -> p_cond=0.5667 n80=12,372 n90=17,127
+QUNI  e=0.00 EV=4.0% -> p_cond=0.5778 n80=3,087 n90=4,271
+QUNI  e=0.02 EV=0.5% -> p_cond=0.5584 n80=194,250 n90=269,033
+QUNI  e=0.02 EV=1.0% -> p_cond=0.5612 n80=48,541 n90=67,219
+QUNI  e=0.02 EV=2.0% -> p_cond=0.5669 n80=12,124 n90=16,784
+QUNI  e=0.02 EV=4.0% -> p_cond=0.5782 n80=3,025 n90=4,185
+QUNI  e=0.05 EV=0.5% -> p_cond=0.5585 n80=188,301 n90=260,792
+QUNI  e=0.05 EV=1.0% -> p_cond=0.5614 n80=47,054 n90=65,159
+QUNI  e=0.05 EV=2.0% -> p_cond=0.5673 n80=11,752 n90=16,269
+QUNI  e=0.05 EV=4.0% -> p_cond=0.5789 n80=2,932 n90=4,056
+QDIS  e=0.00 EV=0.5% -> p_cond=0.5583 n80=197,991 n90=274,309
+QDIS  e=0.00 EV=1.0% -> p_cond=0.5611 n80=49,476 n90=68,538
+QDIS  e=0.00 EV=2.0% -> p_cond=0.5667 n80=12,358 n90=17,114
+QDIS  e=0.00 EV=4.0% -> p_cond=0.5778 n80=3,084 n90=4,267
+QDIS  e=0.02 EV=0.5% -> p_cond=0.5584 n80=194,029 n90=268,820
+QDIS  e=0.02 EV=1.0% -> p_cond=0.5612 n80=48,486 n90=67,166
+QDIS  e=0.02 EV=2.0% -> p_cond=0.5669 n80=12,111 n90=16,771
+QDIS  e=0.02 EV=4.0% -> p_cond=0.5782 n80=3,022 n90=4,181
+QDIS  e=0.05 EV=0.5% -> p_cond=0.5585 n80=188,087 n90=260,586
+QDIS  e=0.05 EV=1.0% -> p_cond=0.5614 n80=47,001 n90=65,108
+QDIS  e=0.05 EV=2.0% -> p_cond=0.5673 n80=11,739 n90=16,256
+QDIS  e=0.05 EV=4.0% -> p_cond=0.5789 n80=2,929 n90=4,053
+QADV  e=0.00 EV=0.5% -> p_cond=0.5617 n80=197,323 n90=273,112
+QADV  e=0.00 EV=1.0% -> p_cond=0.5644 n80=49,310 n90=68,239
+QADV  e=0.00 EV=2.0% -> p_cond=0.5700 n80=12,317 n90=17,040
+QADV  e=0.00 EV=4.0% -> p_cond=0.5811 n80=3,073 n90=4,249
+QADV  e=0.02 EV=0.5% -> p_cond=0.5617 n80=193,375 n90=267,647
+QADV  e=0.02 EV=1.0% -> p_cond=0.5646 n80=48,323 n90=66,873
+QADV  e=0.02 EV=2.0% -> p_cond=0.5702 n80=12,070 n90=16,698
+QADV  e=0.02 EV=4.0% -> p_cond=0.5816 n80=3,012 n90=4,163
+QADV  e=0.05 EV=0.5% -> p_cond=0.5618 n80=187,452 n90=259,449
+QADV  e=0.05 EV=1.0% -> p_cond=0.5647 n80=46,842 n90=64,824
+QADV  e=0.05 EV=2.0% -> p_cond=0.5706 n80=11,700 n90=16,186
+QADV  e=0.05 EV=4.0% -> p_cond=0.5823 n80=2,919 n90=4,035
+QFAV  e=0.00 EV=0.5% -> p_cond=0.5550 n80=199,122 n90=276,337
+QFAV  e=0.00 EV=1.0% -> p_cond=0.5578 n80=49,760 n90=69,046
+QFAV  e=0.00 EV=2.0% -> p_cond=0.5633 n80=12,429 n90=17,241
+QFAV  e=0.00 EV=4.0% -> p_cond=0.5744 n80=3,102 n90=4,299
+QFAV  e=0.02 EV=0.5% -> p_cond=0.5551 n80=195,138 n90=270,807
+QFAV  e=0.02 EV=1.0% -> p_cond=0.5579 n80=48,764 n90=67,664
+QFAV  e=0.02 EV=2.0% -> p_cond=0.5636 n80=12,180 n90=16,896
+QFAV  e=0.02 EV=4.0% -> p_cond=0.5749 n80=3,039 n90=4,213
+QFAV  e=0.05 EV=0.5% -> p_cond=0.5551 n80=189,162 n90=262,513
+QFAV  e=0.05 EV=1.0% -> p_cond=0.5581 n80=47,270 n90=65,590
+QFAV  e=0.05 EV=2.0% -> p_cond=0.5639 n80=11,807 n90=16,377
+QFAV  e=0.05 EV=4.0% -> p_cond=0.5756 n80=2,946 n90=4,083
+
+== B3. Grade por taxa de acerto p_cond ==
+QFIX  e=0.00 p_cond=0.55 EV=-1.00% EV<=0 (sem poder)
+QFIX  e=0.00 p_cond=0.58 EV=+4.40% n80=2,544 n90=3,519
+QFIX  e=0.00 p_cond=0.60 EV=+8.00% n80=767 n90=1,058
+QFIX  e=0.00 p_cond=0.65 EV=+17.00% n80=168 n90=230
+QFIX  e=0.02 p_cond=0.55 EV=-0.98% EV<=0 (sem poder)
+QFIX  e=0.02 p_cond=0.58 EV=+4.31% n80=2,596 n90=3,591
+QFIX  e=0.02 p_cond=0.60 EV=+7.84% n80=782 n90=1,080
+QFIX  e=0.02 p_cond=0.65 EV=+16.66% n80=171 n90=235
+QFIX  e=0.05 p_cond=0.55 EV=-0.95% EV<=0 (sem poder)
+QFIX  e=0.05 p_cond=0.58 EV=+4.18% n80=2,678 n90=3,704
+QFIX  e=0.05 p_cond=0.60 EV=+7.60% n80=807 n90=1,114
+QFIX  e=0.05 p_cond=0.65 EV=+16.15% n80=177 n90=242
+QUNI  e=0.00 p_cond=0.55 EV=-1.00% EV<=0 (sem poder)
+QUNI  e=0.00 p_cond=0.58 EV=+4.40% n80=2,550 n90=3,527
+QUNI  e=0.00 p_cond=0.60 EV=+8.00% n80=769 n90=1,061
+QUNI  e=0.00 p_cond=0.65 EV=+17.00% n80=168 n90=230
+QUNI  e=0.02 p_cond=0.55 EV=-0.98% EV<=0 (sem poder)
+QUNI  e=0.02 p_cond=0.58 EV=+4.31% n80=2,602 n90=3,599
+QUNI  e=0.02 p_cond=0.60 EV=+7.84% n80=784 n90=1,083
+QUNI  e=0.02 p_cond=0.65 EV=+16.66% n80=172 n90=235
+QUNI  e=0.05 p_cond=0.55 EV=-0.95% EV<=0 (sem poder)
+QUNI  e=0.05 p_cond=0.58 EV=+4.18% n80=2,685 n90=3,713
+QUNI  e=0.05 p_cond=0.60 EV=+7.60% n80=809 n90=1,117
+QUNI  e=0.05 p_cond=0.65 EV=+16.15% n80=177 n90=243
+QDIS  e=0.00 p_cond=0.55 EV=-1.00% EV<=0 (sem poder)
+QDIS  e=0.00 p_cond=0.58 EV=+4.40% n80=2,548 n90=3,525
+QDIS  e=0.00 p_cond=0.60 EV=+8.00% n80=768 n90=1,060
+QDIS  e=0.00 p_cond=0.65 EV=+17.00% n80=168 n90=230
+QDIS  e=0.02 p_cond=0.55 EV=-0.98% EV<=0 (sem poder)
+QDIS  e=0.02 p_cond=0.58 EV=+4.31% n80=2,600 n90=3,597
+QDIS  e=0.02 p_cond=0.60 EV=+7.84% n80=783 n90=1,082
+QDIS  e=0.02 p_cond=0.65 EV=+16.66% n80=171 n90=235
+QDIS  e=0.05 p_cond=0.55 EV=-0.95% EV<=0 (sem poder)
+QDIS  e=0.05 p_cond=0.58 EV=+4.18% n80=2,682 n90=3,710
+QDIS  e=0.05 p_cond=0.60 EV=+7.60% n80=808 n90=1,116
+QDIS  e=0.05 p_cond=0.65 EV=+16.15% n80=177 n90=243
+QADV  e=0.00 p_cond=0.55 EV=-1.60% EV<=0 (sem poder)
+QADV  e=0.00 p_cond=0.58 EV=+3.80% n80=3,406 n90=4,709
+QADV  e=0.00 p_cond=0.60 EV=+7.40% n80=895 n90=1,235
+QADV  e=0.00 p_cond=0.65 EV=+16.40% n80=180 n90=247
+QADV  e=0.02 p_cond=0.55 EV=-1.57% EV<=0 (sem poder)
+QADV  e=0.02 p_cond=0.58 EV=+3.72% n80=3,476 n90=4,805
+QADV  e=0.02 p_cond=0.60 EV=+7.25% n80=913 n90=1,260
+QADV  e=0.02 p_cond=0.65 EV=+16.07% n80=184 n90=252
+QADV  e=0.05 p_cond=0.55 EV=-1.52% EV<=0 (sem poder)
+QADV  e=0.05 p_cond=0.58 EV=+3.61% n80=3,585 n90=4,957
+QADV  e=0.05 p_cond=0.60 EV=+7.03% n80=942 n90=1,300
+QADV  e=0.05 p_cond=0.65 EV=+15.58% n80=190 n90=260
+QFAV  e=0.00 p_cond=0.55 EV=-0.40% EV<=0 (sem poder)
+QFAV  e=0.00 p_cond=0.58 EV=+5.00% n80=1,983 n90=2,748
+QFAV  e=0.00 p_cond=0.60 EV=+8.60% n80=668 n90=923
+QFAV  e=0.00 p_cond=0.65 EV=+17.60% n80=158 n90=216
+QFAV  e=0.02 p_cond=0.55 EV=-0.39% EV<=0 (sem poder)
+QFAV  e=0.02 p_cond=0.58 EV=+4.90% n80=2,024 n90=2,804
+QFAV  e=0.02 p_cond=0.60 EV=+8.43% n80=681 n90=942
+QFAV  e=0.02 p_cond=0.65 EV=+17.25% n80=161 n90=221
+QFAV  e=0.05 p_cond=0.55 EV=-0.38% EV<=0 (sem poder)
+QFAV  e=0.05 p_cond=0.58 EV=+4.75% n80=2,087 n90=2,892
+QFAV  e=0.05 p_cond=0.60 EV=+8.17% n80=703 n90=972
+QFAV  e=0.05 p_cond=0.65 EV=+16.72% n80=166 n90=228
+
+== B4. Poder vs n_efetivo (cenarios-chave, e=0) ==
+QFIX  p=0.58 EV=4.40%: n=100:0.120 n=166:0.152 n=250:0.190 n=500:0.291 n=1000:0.464 n=2551:0.801 n=5000:0.968 n=10000:1.000 n=50000:1.000
+QFIX  p=0.60 EV=8.00%: n=100:0.219 n=166:0.305 n=250:0.405 n=500:0.639 n=1000:0.885 n=2551:0.998 n=5000:1.000 n=10000:1.000 n=50000:1.000
+QUNI  p=0.58 EV=4.40%: n=100:0.120 n=166:0.152 n=250:0.189 n=500:0.290 n=1000:0.463 n=2551:0.800 n=5000:0.967 n=10000:1.000 n=50000:1.000
+QADV  p=0.58 EV=3.80%: n=100:0.106 n=166:0.132 n=250:0.162 n=500:0.241 n=1000:0.380 n=2551:0.693 n=5000:0.915 n=10000:0.996 n=50000:1.000
+QFAV  p=0.58 EV=5.00%: n=100:0.136 n=166:0.176 n=250:0.222 n=500:0.346 n=1000:0.548 n=2551:0.880 n=5000:0.989 n=10000:1.000 n=50000:1.000
+
+== B5. Comparacao didatica — binomial c/ payout medio (metodo errado) ==
+QUNI : EV verdadeiro=+4.40% nEV80=2,550 | binomial ingenuo alega poder 0.795 nesse n; poder EV real em n=2551: 0.800
+QDIS : EV verdadeiro=+4.40% nEV80=2,548 | binomial ingenuo alega poder 0.793 nesse n; poder EV real em n=2551: 0.800
+QADV : EV verdadeiro=+3.80% nEV80=3,406 | binomial ingenuo alega poder 0.888 nesse n; poder EV real em n=2551: 0.693
+QFAV : EV verdadeiro=+5.00% nEV80=1,983 | binomial ingenuo alega poder 0.702 nesse n; poder EV real em n=2551: 0.880
+
+== C. Monte Carlo (seed 7) — teste de EV c/ n_eff ==
+divisores usados no MC: 1 min -> 10.99; 15 min -> 1.00
+M0-nulo        QFIX  e=0.00 p=0.5556 EV=+0.00% n_eff=1000 (bruto 10992) poder analitico=0.050 MC=0.040 (R=400)
+M1-fix-1min    QFIX  e=0.00 p=0.5800 EV=+4.40% n_eff=500 (bruto 5496) poder analitico=0.291 MC=0.263 (R=400)
+M1-fix-1min    QFIX  e=0.00 p=0.5800 EV=+4.40% n_eff=1000 (bruto 10992) poder analitico=0.464 MC=0.470 (R=400)
+M1-fix-1min    QFIX  e=0.00 p=0.5800 EV=+4.40% n_eff=2551 (bruto 28039) poder analitico=0.801 MC=0.807 (R=400)
+M2-fix-15min   QFIX  e=0.00 p=0.5800 EV=+4.40% n_eff=500 (bruto 500) poder analitico=0.291 MC=0.280 (R=400)
+M2-fix-15min   QFIX  e=0.00 p=0.5800 EV=+4.40% n_eff=1000 (bruto 1000) poder analitico=0.464 MC=0.422 (R=400)
+M2-fix-15min   QFIX  e=0.00 p=0.5800 EV=+4.40% n_eff=2551 (bruto 2551) poder analitico=0.801 MC=0.782 (R=400)
+M3-fix-e5      QFIX  e=0.05 p=0.5800 EV=+4.18% n_eff=1000 (bruto 10992) poder analitico=0.448 MC=0.500 (R=400)
+M3-fix-e5      QFIX  e=0.05 p=0.5800 EV=+4.18% n_eff=2678 (bruto 29435) poder analitico=0.800 MC=0.805 (R=400)
+M4-uni-1min    QUNI  e=0.00 p=0.5800 EV=+4.40% n_eff=1000 (bruto 10992) poder analitico=0.463 MC=0.537 (R=400)
+M4-uni-1min    QUNI  e=0.00 p=0.5800 EV=+4.40% n_eff=2551 (bruto 28039) poder analitico=0.800 MC=0.765 (R=400)
+M5-adv-1min    QADV  e=0.00 p=0.5800 EV=+3.80% n_eff=1000 (bruto 10992) poder analitico=0.380 MC=0.400 (R=400)
+M5-adv-1min    QADV  e=0.00 p=0.5800 EV=+3.80% n_eff=2551 (bruto 28039) poder analitico=0.693 MC=0.725 (R=400)
+M5-adv-1min    QADV  e=0.00 p=0.5800 EV=+3.80% n_eff=3406 (bruto 37436) poder analitico=0.800 MC=0.792 (R=400)
+M6-fix-EV1pct  QFIX  e=0.00 p=0.5611 EV=+1.00% n_eff=5000 (bruto 5000) poder analitico=0.196 MC=0.180 (R=400)
+M6-fix-EV1pct  QFIX  e=0.00 p=0.5611 EV=+1.00% n_eff=10000 (bruto 10000) poder analitico=0.298 MC=0.300 (R=400)
+
+== D. Calendario: tempo p/ atingir n_eff (poder 80%) ==
+QFIX  EV=0.5% p=0.5583 n80=197,757: d=1,00 (espacadas >=15min) 5/dia=108.4a 20/dia=27.1a | d=2,36 (espac. 5 min) 5/dia=255.9a 20/dia=64.0a | d=10,99 (1 decisao/min) 5/dia=1191.0a 20/dia=297.7a | d=15,00 (conservador) 5/dia=1625.4a 20/dia=406.4a
+QFIX  EV=1.0% p=0.5611 n80=49,418: d=1,00 (espacadas >=15min) 5/dia=27.1a 20/dia=6.8a | d=2,36 (espac. 5 min) 5/dia=64.0a 20/dia=16.0a | d=10,99 (1 decisao/min) 5/dia=297.6a 20/dia=74.4a | d=15,00 (conservador) 5/dia=406.2a 20/dia=101.5a
+QFIX  EV=2.0% p=0.5667 n80=12,343: d=1,00 (espacadas >=15min) 5/dia=6.8a 20/dia=1.7a | d=2,36 (espac. 5 min) 5/dia=16.0a 20/dia=4.0a | d=10,99 (1 decisao/min) 5/dia=74.3a 20/dia=18.6a | d=15,00 (conservador) 5/dia=101.5a 20/dia=25.4a
+QFIX  EV=4.0% p=0.5778 n80=3,080: d=1,00 (espacadas >=15min) 5/dia=1.7a 20/dia=0.4a | d=2,36 (espac. 5 min) 5/dia=4.0a 20/dia=1.0a | d=10,99 (1 decisao/min) 5/dia=18.5a 20/dia=4.6a | d=15,00 (conservador) 5/dia=25.3a 20/dia=6.3a
+QADV  EV=0.5% p=0.5617 n80=197,323: d=1,00 (espacadas >=15min) 5/dia=108.1a 20/dia=27.0a | d=2,36 (espac. 5 min) 5/dia=255.4a 20/dia=63.8a | d=10,99 (1 decisao/min) 5/dia=1188.4a 20/dia=297.1a | d=15,00 (conservador) 5/dia=1621.8a 20/dia=405.5a
+QADV  EV=1.0% p=0.5644 n80=49,310: d=1,00 (espacadas >=15min) 5/dia=27.0a 20/dia=6.8a | d=2,36 (espac. 5 min) 5/dia=63.8a 20/dia=16.0a | d=10,99 (1 decisao/min) 5/dia=297.0a 20/dia=74.2a | d=15,00 (conservador) 5/dia=405.3a 20/dia=101.3a
+QADV  EV=2.0% p=0.5700 n80=12,317: d=1,00 (espacadas >=15min) 5/dia=6.7a 20/dia=1.7a | d=2,36 (espac. 5 min) 5/dia=15.9a 20/dia=4.0a | d=10,99 (1 decisao/min) 5/dia=74.2a 20/dia=18.5a | d=15,00 (conservador) 5/dia=101.2a 20/dia=25.3a
+QADV  EV=4.0% p=0.5811 n80=3,073: d=1,00 (espacadas >=15min) 5/dia=1.7a 20/dia=0.4a | d=2,36 (espac. 5 min) 5/dia=4.0a 20/dia=1.0a | d=10,99 (1 decisao/min) 5/dia=18.5a 20/dia=4.6a | d=15,00 (conservador) 5/dia=25.3a 20/dia=6.3a
+CSV: results/sim_poder_ev_divisores.csv (5 linhas)
+CSV: results/sim_poder_ev_nefetivo.csv (60 linhas)
+CSV: results/sim_poder_ev_por_pcond.csv (60 linhas)
+CSV: results/sim_poder_ev_poder.csv (45 linhas)
+CSV: results/sim_poder_ev_didatico_binomial.csv (4 linhas)
+CSV: results/sim_poder_ev_mc.csv (16 linhas)
+CSV: results/sim_poder_ev_calendario.csv (96 linhas)
+
+tempo total: 104.6s

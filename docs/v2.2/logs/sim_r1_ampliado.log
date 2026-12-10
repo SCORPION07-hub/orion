@@ -1,0 +1,107 @@
+sim_r1_ampliado.py — seed 7 — R_ds=500 N_rep=1000 D=15min — metodos=6 cenarios=['S-N1', 'S-N2', 'S-N3', 'S-N4', 'S-N5']
+[check] dataset S-N3 (seed 3007): n=1010 ev_obs=-0.1707
+[check] lote (c'): media=-0.1100 sd=0.0474
+[check] OK: media das replicas (c') compativel com EV nula esperada
+--- S-N1 (0s) ---
+  ds=0 ev_obs=-0.0888 n=960 frac_call=1.000 {'T_DAYS': 10, 'N_ELIG': 14400, 'n_sinais': 960, 'frac_call': 1.0}
+  ... 100/500 datasets (21s)
+  ... 200/500 datasets (42s)
+  ... 300/500 datasets (62s)
+  ... 400/500 datasets (84s)
+  ... 500/500 datasets (105s)
+  a_uniform_shuffle      FP=0.138 (k=69/500) Wilson95=[0.111,0.171] FALHA p_med=0.527 KS=0.147 (crit 0.061)
+  a_uniform_instant      FP=0.142 (k=71/500) Wilson95=[0.114,0.175] FALHA p_med=0.527 KS=0.144 (crit 0.061)
+  b_circular_instant     FP=0.036 (k=18/500) Wilson95=[0.023,0.056] PASSA p_med=0.524 KS=0.043 (crit 0.061)
+  b_circular_travel      FP=0.036 (k=18/500) Wilson95=[0.023,0.056] PASSA p_med=0.525 KS=0.052 (crit 0.061)
+  c_blockperm_shuffle    FP=0.042 (k=21/500) Wilson95=[0.028,0.063] PASSA p_med=0.527 KS=0.058 (crit 0.061)
+  c_blockperm_instant    FP=0.038 (k=19/500) Wilson95=[0.024,0.059] PASSA p_med=0.526 KS=0.053 (crit 0.061)
+--- S-N2 (105s) ---
+  ds=0 ev_obs=-0.1391 n=1058 frac_call=1.000 {'T_DAYS': 10, 'N_ELIG': 14400, 'n_sinais': 1058, 'frac_call': 1.0}
+  ... 100/500 datasets (35s)
+  ... 200/500 datasets (68s)
+  ... 300/500 datasets (103s)
+  ... 400/500 datasets (138s)
+  ... 500/500 datasets (172s)
+  a_uniform_shuffle      FP=0.128 (k=64/500) Wilson95=[0.102,0.160] FALHA p_med=0.495 KS=0.119 (crit 0.061)
+  a_uniform_instant      FP=0.126 (k=63/500) Wilson95=[0.100,0.158] FALHA p_med=0.494 KS=0.123 (crit 0.061)
+  b_circular_instant     FP=0.038 (k=19/500) Wilson95=[0.024,0.059] PASSA p_med=0.506 KS=0.031 (crit 0.061)
+  b_circular_travel      FP=0.036 (k=18/500) Wilson95=[0.023,0.056] PASSA p_med=0.508 KS=0.027 (crit 0.061)
+  c_blockperm_shuffle    FP=0.036 (k=18/500) Wilson95=[0.023,0.056] PASSA p_med=0.511 KS=0.042 (crit 0.061)
+  c_blockperm_instant    FP=0.034 (k=17/500) Wilson95=[0.021,0.054] PASSA p_med=0.511 KS=0.046 (crit 0.061)
+--- S-N3 (277s) ---
+  ds=0 ev_obs=-0.0547 n=1049 frac_call=1.000 {'T_DAYS': 10, 'N_ELIG': 14400, 'n_sinais': 1049, 'frac_call': 1.0}
+  ... 100/500 datasets (21s)
+  ... 200/500 datasets (42s)
+  ... 300/500 datasets (63s)
+  ... 400/500 datasets (84s)
+  ... 500/500 datasets (105s)
+  a_uniform_shuffle      FP=0.288 (k=144/500) Wilson95=[0.250,0.329] FALHA p_med=0.324 KS=0.322 (crit 0.061)
+  a_uniform_instant      FP=0.154 (k=77/500) Wilson95=[0.125,0.188] FALHA p_med=0.489 KS=0.127 (crit 0.061)
+  b_circular_instant     FP=0.044 (k=22/500) Wilson95=[0.029,0.066] PASSA p_med=0.501 KS=0.028 (crit 0.061)
+  b_circular_travel      FP=0.148 (k=74/500) Wilson95=[0.120,0.182] FALHA p_med=0.301 KS=0.305 (crit 0.061)
+  c_blockperm_shuffle    FP=0.164 (k=82/500) Wilson95=[0.134,0.199] FALHA p_med=0.294 KS=0.321 (crit 0.061)
+  c_blockperm_instant    FP=0.046 (k=23/500) Wilson95=[0.031,0.068] PASSA p_med=0.503 KS=0.046 (crit 0.061)
+--- S-N4 (382s) ---
+  ds=0 ev_obs=-0.3549 n=5994 frac_call=1.000 {'T_DAYS': 60, 'N_ELIG': 86400, 'n_sinais': 5994, 'frac_call': 1.0}
+  ... 100/500 datasets (108s)
+  ... 200/500 datasets (215s)
+  ... 300/500 datasets (322s)
+  ... 400/500 datasets (429s)
+  ... 500/500 datasets (537s)
+  a_uniform_shuffle      FP=0.196 (k=98/500) Wilson95=[0.164,0.233] FALHA p_med=0.438 KS=0.174 (crit 0.061)
+  a_uniform_instant      FP=0.164 (k=82/500) Wilson95=[0.134,0.199] FALHA p_med=0.487 KS=0.126 (crit 0.061)
+  b_circular_instant     FP=0.052 (k=26/500) Wilson95=[0.036,0.075] FALHA p_med=0.487 KS=0.041 (crit 0.061)
+  b_circular_travel      FP=0.410 (k=205/500) Wilson95=[0.368,0.454] FALHA p_med=0.140 KS=0.578 (crit 0.061)
+  c_blockperm_shuffle    FP=0.520 (k=260/500) Wilson95=[0.476,0.563] FALHA p_med=0.125 KS=0.599 (crit 0.061)
+  c_blockperm_instant    FP=0.050 (k=25/500) Wilson95=[0.034,0.073] PASSA p_med=0.488 KS=0.036 (crit 0.061)
+--- S-N5 (919s) ---
+  ds=0 ev_obs=-0.0073 n=1699 frac_call=0.450 {'T_DAYS': 10, 'N_ELIG': 14400, 'n_sinais': 1699, 'frac_call': 0.4496762801648028, 'excursao_media_min': 3.9511627906976745, 'n_excursoes': 430}
+  ... 100/500 datasets (43s)
+  ... 200/500 datasets (87s)
+  ... 300/500 datasets (129s)
+  ... 400/500 datasets (171s)
+  ... 500/500 datasets (213s)
+  a_uniform_shuffle      FP=0.220 (k=110/500) Wilson95=[0.186,0.258] FALHA p_med=0.517 KS=0.211 (crit 0.061)
+  a_uniform_instant      FP=0.220 (k=110/500) Wilson95=[0.186,0.258] FALHA p_med=0.517 KS=0.211 (crit 0.061)
+  b_circular_instant     FP=0.046 (k=23/500) Wilson95=[0.031,0.068] PASSA p_med=0.508 KS=0.035 (crit 0.061)
+  b_circular_travel      FP=0.048 (k=24/500) Wilson95=[0.032,0.070] PASSA p_med=0.506 KS=0.036 (crit 0.061)
+  c_blockperm_shuffle    FP=0.042 (k=21/500) Wilson95=[0.028,0.063] PASSA p_med=0.505 KS=0.040 (crit 0.061)
+  c_blockperm_instant    FP=0.044 (k=22/500) Wilson95=[0.029,0.066] PASSA p_med=0.506 KS=0.041 (crit 0.061)
+pareado S-N1: b=0.036 c'=0.038 diff=-0.002 IC95=[-0.018,+0.014] McNemar p=1.000 (discordantes b=8 c=9)
+pareado S-N2: b=0.038 c'=0.034 diff=+0.004 IC95=[-0.008,+0.016] McNemar p=0.754 (discordantes b=6 c=4)
+pareado S-N3: b=0.044 c'=0.046 diff=-0.002 IC95=[-0.015,+0.011] McNemar p=1.000 (discordantes b=5 c=6)
+pareado S-N4: b=0.052 c'=0.050 diff=+0.002 IC95=[-0.007,+0.011] McNemar p=1.000 (discordantes b=3 c=2)
+pareado S-N5: b=0.046 c'=0.044 diff=+0.002 IC95=[-0.013,+0.017] McNemar p=1.000 (discordantes b=8 c=7)
+
+Diagnostico estrutural (ds=0, 20 replicas/metodo)
+ S-N2: n=1058 obs ac1=0.585 max_simult=14 sd_contagem_dia=73.5
+   a_uniform_shuffle      ac1=0.033 max_simult=8.4 sd_dia=73.5
+   a_uniform_instant      ac1=0.032 max_simult=8.2 sd_dia=73.5
+   b_circular_instant     ac1=0.585 max_simult=14.0 sd_dia=68.5
+   b_circular_travel      ac1=0.585 max_simult=14.0 sd_dia=71.4
+   c_blockperm_shuffle    ac1=0.585 max_simult=14.0 sd_dia=73.5
+   c_blockperm_instant    ac1=0.585 max_simult=14.0 sd_dia=73.5
+ S-N4: n=5994 obs ac1=0.575 max_simult=15 sd_contagem_dia=17.9
+   a_uniform_shuffle      ac1=0.001 max_simult=7.0 sd_dia=17.9
+   a_uniform_instant      ac1=0.002 max_simult=7.1 sd_dia=17.9
+   b_circular_instant     ac1=0.575 max_simult=15.0 sd_dia=18.1
+   b_circular_travel      ac1=0.575 max_simult=15.0 sd_dia=18.0
+   c_blockperm_shuffle    ac1=0.574 max_simult=15.0 sd_dia=17.9
+   c_blockperm_instant    ac1=0.574 max_simult=15.0 sd_dia=17.9
+ S-N5: n=1699 obs ac1=0.713 max_simult=15 sd_contagem_dia=49.9
+   a_uniform_shuffle      ac1=0.007 max_simult=7.7 sd_dia=49.9
+   a_uniform_instant      ac1=0.006 max_simult=7.8 sd_dia=49.9
+   b_circular_instant     ac1=0.713 max_simult=15.0 sd_dia=42.1
+   b_circular_travel      ac1=0.713 max_simult=15.0 sd_dia=38.0
+   c_blockperm_shuffle    ac1=0.713 max_simult=15.0 sd_dia=49.9
+   c_blockperm_instant    ac1=0.713 max_simult=15.0 sd_dia=49.9
+
+Diagnostico de fronteira de dia (agregado, 50 datasets, 1 replica/metodo/dataset)
+ S-N2: obs=+0.606 (n=450) | a=+0.031 | a=+0.039 | b=+0.545 | b=+0.663 | c=+0.002 | c=+0.087
+    (legenda: a=uniforme, b=circular, c=blocos-dia; variantes de payout partilham as entradas)
+ S-N4: obs=+0.480 (n=2950) | a=+0.007 | a=-0.020 | b=+0.583 | b=+0.520 | c=+0.004 | c=+0.011
+    (legenda: a=uniforme, b=circular, c=blocos-dia; variantes de payout partilham as entradas)
+ S-N5: obs=+0.727 (n=450) | a=+0.044 | a=-0.014 | b=+0.765 | b=+0.716 | c=+0.090 | c=+0.040
+    (legenda: a=uniforme, b=circular, c=blocos-dia; variantes de payout partilham as entradas)
+tempo total: 1137.1s
+CSVs: results/sim_r1_ampliado.csv (+_pvalues, +_pareado)

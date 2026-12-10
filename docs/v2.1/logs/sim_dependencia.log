@@ -1,0 +1,38 @@
+sim_dependencia.py — seed mestra 7 — numpy 2.5.5
+
+== A. n_efetivo analitico por expiracao ==
+D= 5 sum_rho=1.3902 infl=3.7803 n_eff=n/3.78 n/D subestima n_eff em 24.4%
+D=10 sum_rho=3.1877 infl=7.3755 n_eff=n/7.38 n/D subestima n_eff em 26.2%
+D=15 sum_rho=4.9955 infl=10.9911 n_eff=n/10.99 n/D subestima n_eff em 26.7%
+D=30 sum_rho=10.4338 infl=21.8676 n_eff=n/21.87 n/D subestima n_eff em 27.1%
+D=60 sum_rho=21.3261 infl=43.6522 n_eff=n/43.65 n/D subestima n_eff em 27.2%
+
+== B. Monte Carlo: correlacoes por lag (D=15) ==
+lag  1: analitico=0.7662 empirico=0.7663 dif=+0.0001
+lag  2: analitico=0.6675 empirico=0.6674 dif=-0.0000
+lag  5: analitico=0.4646 empirico=0.4647 dif=+0.0001
+lag 10: analitico=0.2163 empirico=0.2161 dif=-0.0003
+lag 14: analitico=0.0425 empirico=0.0418 dif=-0.0006
+lag 15: analitico=0.0000 empirico=-0.0006 dif=-0.0006
+lag 30: analitico=0.0000 empirico=0.0011 dif=+0.0011
+p_cond empirico=0.4994 (esperado 0,5)
+n=150: Var(media) empirica=0.017670 inflacao empirica=10.60 prevista (finita)=10.65
+n=1500: Var(media) empirica=0.001790 inflacao empirica=10.74 prevista (finita)=10.96
+nao-sobrepostas (1/15min): corr lag1=0.0010 (esperado ~0)
+
+== C. Poder exato: detectar p=0,58 vs p*=0,5556 (alfa 5% unilateral) ==
+n=2543: crit=1455 poder=0.7943
+n=2551: crit=1459 poder=0.8012
+n=2555: crit=1462 poder=0.7933
+n_bruto base (x10,99) p/ n=2551: 28038; conservador (x15): 38265
+
+== D. Wilson 95% (p_hat=0,60 e f_flip=0,08) ==
+p=0,60 n=1000: [56.93%, 62.99%] largura=6.06pp exclui p*=55,56%? True
+p=0,60 n_eff=91 (base): [49.73%, 69.46%] largura=19.74pp exclui p*=55,56%? False
+p=0,60 n_eff=67 (cons): [48.04%, 70.88%] largura=22.84pp exclui p*=55,56%? False
+f=8% n=1000: [6.47%, 9.85%] largura=3.37pp exclui p*=55,56%? False
+f=8% n_eff=91 (base): [3.98%, 15.42%] largura=11.44pp exclui p*=55,56%? False
+f=8% n_eff=67 (cons): [3.56%, 16.99%] largura=13.43pp exclui p*=55,56%? False
+
+tempo total: 4.3s
+CSV: results/sim_dependencia_correlacoes.csv

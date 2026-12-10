@@ -1,0 +1,36 @@
+sim_cobertura_ampliado.py — seed base 7 — T=30d IC90% BB dia — variantes: percentil/base, BCa, basico, peso-igual, expiracao, n_resamples
+--- S0 base R=2000 seed 7 (0s) ---
+  base_percentil         cob=0.890 (1os200=0.885) FP=0.000 larg=0.0460
+  bca                    cob=0.892 (1os200=0.870) FP=0.000 larg=0.0462
+  basic_pivotal          cob=0.890 (1os200=0.885) FP=0.000 larg=0.0461
+  equal_weight_means     cob=0.889 (1os200=0.890) FP=0.000 larg=0.0460
+  bloco_expiracao        cob=0.884 (1os200=0.875) FP=0.000 larg=0.0460
+  percentil_nres200      cob=0.877 (1os200=0.865) FP=0.000 larg=0.0453
+  percentil_nres10000    cob=0.892 (1os200=0.885) FP=0.000 larg=0.0461
+--- S3 base R=2000 seed 7 (35s) ---
+  base_percentil         cob=0.883 (1os200=0.905) FP=0.060 larg=0.0457
+  bca                    cob=0.881 (1os200=0.905) FP=0.062 larg=0.0458
+  basic_pivotal          cob=0.885 (1os200=0.910) FP=0.061 larg=0.0458
+  equal_weight_means     cob=0.884 (1os200=0.905) FP=0.060 larg=0.0457
+  bloco_expiracao        cob=0.883 (1os200=0.905) FP=0.061 larg=0.0458
+  percentil_nres200      cob=0.876 (1os200=0.900) FP=0.066 larg=0.0450
+  percentil_nres10000    cob=0.883 (1os200=0.905) FP=0.061 larg=0.0458
+--- S0 seed 8 R=500 (73s): base_percentil=0.910 bca=0.894
+--- S3 seed 8 R=500 (75s): base_percentil=0.882 bca=0.878
+--- S0 seed 11 R=500 (78s): base_percentil=0.912 bca=0.904
+--- S3 seed 11 R=500 (81s): base_percentil=0.884 bca=0.880
+--- S0 seed 13 R=500 (84s): base_percentil=0.912 bca=0.900
+--- S3 seed 13 R=500 (86s): base_percentil=0.884 bca=0.872
+--- S0 seed 21 R=500 (89s): base_percentil=0.914 bca=0.902
+--- S3 seed 21 R=500 (92s): base_percentil=0.886 bca=0.886
+[analitico] H1a: P(X<=171/200 | p_verd=0.90): 0.0271 — 171/200=0,855; se p_verd=0,90, ver <=0,855 tem prob. ~5,4% (unilateral) — compativel com ruido
+[analitico] H1b: P(X<=171/200 | p_verd=0.908): 0.0098 — prob. ~3,4% — ver 0,855 num R=200 e invulgar, mas nao impossivel
+[analitico] H1c: P(X>=454/500 | p_verd=0.855): 0.0002 — se a V2 estivesse certa (0,855), a V2.1 ver 0,908 tem prob. ~0,06%
+[analitico] H1d: duas proporcoes 0,908 (454/500) vs 0,855 (171/200): 0.0405 — z=2.05; p bilateral=0.0405; EP combinado = 0.0281 (5,3 pp = 1.89 EP)
+[analitico] H1e: duas proporcoes S3 0,888 (444/500) vs Cen.B 0,860 (172/200): 0.3031 — z=1.03; p bilateral=0.3031 — cenarios diferentes, comparacao apenas indicativa
+[analitico] EP S0 V2.1 (0,908; R=500): 0.0129 — erro padrao binomial da cobertura
+[analitico] EP piloto V2 (0,855; R=200): 0.0249 — erro padrao binomial da cobertura
+[analitico] EP S3 V2.1 (0,888; R=500): 0.0141 — erro padrao binomial da cobertura
+tempo total: 92.2s
+CSVs: results/sim_cobertura_ampliado.csv (+_detalhe, +_analitico)
+[re-verificacao adicional] S3 com s_idx=2 (mesmo da V2.1), R=500, base: cobertura 0.888 FP 0.066 largura 0.0459 — IDENTICO a V2.1 (o run principal usou s_idx=1 para S3; S0 reproduziu 0.908 exato nos primeiros 500).

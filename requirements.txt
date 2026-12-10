@@ -1,0 +1,13 @@
+# ORION — Fase 1: somente o mínimo para estrutura e testes.
+# Nada de indicadores, estratégias ou dashboard nesta etapa.
+pandas>=2.0
+numpy>=1.26
+requests>=2.31
+
+# Dashboard (Central de Controle Visual) — versões fixas instaladas:
+streamlit==1.68.0
+plotly==7.2.0
+# Futuro — NÃO instalar agora (etapas próprias):
+# yfinance>=0.2
+# ta>=0.11
+# pytest>=8.0

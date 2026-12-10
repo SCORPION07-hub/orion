@@ -1,0 +1,14 @@
+# Ambiente e segredos — nunca commitar
+.venv/
+.env
+__pycache__/
+*.py[cod]
+
+# Dados locais — storage/ fica fora do pacote data/ (código)
+storage/
+*.csv
+*.parquet
+
+# Editor / SO
+.vscode/
+.DS_Store
