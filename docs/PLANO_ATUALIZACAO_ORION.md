@@ -84,9 +84,9 @@ higiene. G1 e BORDA são divididos entre duas fases (ver §6).
 | FAM-1 | bloqueador | P0 | B | significâncias passadas podem estar erradas (V2 corrigida com m=1 contra m=14 das demais, 15× mais leniente) e novas afirmações herdam o erro. | alto. O que pode quebrar: (a) significâncias já registradas mudam de estado após recorrigição (ex.: MACD BTC 1h, R1 bruto 0,2517 → corrigido 1,0, já gerou as 2 hipóteses motoras); (b) nova tabela app… | decisão humana **DH-§8.4 / DH-F4.5** (alfa 0,01/0,04 e tabela nova — é a mesma decisão que autoriza o U17); depende do reparo de **A7-1** para que o piso do R1 não torne a família corrigida insatisfa… | `learning/lab.py`, `learning/selector.py`, `learning/engine.py`, `learning/evolution.py`, `strategies/metrics.py`, `scripts/reevaluate_lab.py`, `scripts/run_exp2.py` (citado no diagnóstico como `run_… |
 | A7-1 | bloqueador | P0 | B | a Fase 4 promete um veredito que o código não pode dar (piso 1/1001 → p corrigido mínimo 2m/1001 = 0,0280 para m=14, acima do A7 de 0,01). | médio. O que pode quebrar: (a) aumentar N muda a derivação de seed (`lab.py:377`: `r1_seed = seed_base + offset * r1_n_sims`) — todos os p-valores R1 passados mudam e precisam ser reexecutados e regi… | decisão humana **DH-§8.4** (Atlas decide entre as 3 opções antes do congelamento) e **DH-F4.5** (pisos A4/A6 e repartição de alfa). Depende de **FAM-1** (o m real entra no piso) e de **U17** (o m dec… | `strategies/r1.py` (nº de simulações), `learning/adapters.py`, `learning/lab.py` (`LabConfig.r1_n_sims`, hoje default 1000 em `lab.py:119`), docs Fase 4 (A7, §4.5.3, §8.1). |
 | SEL-1 | bloqueador | P0 | B | qualquer decisão que use o critério 4 do seletor está errada no segmento de 4 anos. | médio. O que pode quebrar: (a) `==` → `>=` afrouxa a proporção mínima (4/6 = 67% vira 4/14 = 29%) — é afrouxamento de critério e precisa ser reconhecido como tal; (b) janelas fixas mudam `walkforward… | decisão humana **DH-§8.5** (reparo a escolher antes que qualquer decisão forward use o critério). Depende de **WF-1** (a aritmética correta por timeframe/ano-calendário precisa estar documentada ante… | `learning/selector.py` (`MIN_WF_WINDOWS = 6`, `selector.py:33`, `:242` `wf_windows == MIN_WF_WINDOWS`), docs Fase 4 (§8.1 A8, §8.5). |
+| COST-1 | importante | P1 | B | todos os números decisórios dependem da hipótese exata (0,1%/5 bps); A6 não é executável hoje. | médio. O que pode quebrar: (a) segunda rodada por avaliação triplica o custo computacional do lab (mitigar com U12, cache); (b) `LabConfig` tem custo único fixo (`lab.py:114-115`) — estender o config… | decisão humana **DH-§8.6 / DH-F4.6** (custos B3/FIIs: emolumentos ~0,03%, slippage 10 bps; tratamento de proventos) — sem `forward_costs_v1` congelado não há o que sensibilizar; **DH-F4.5** (A6: cust… | `learning/lab.py`, `learning/selector.py`, `core/contracts.py`, docs Fase 4 (§3.4, §8.1 A6). |
 | SEL-2 | bloqueador | P0 | B | a Fase 4 prevê reprovação como resultado possível, mas não há caminho de código que a produza. | médio. O que pode quebrar: (a) novo `check_criteria_forward` pode divergir de `check_criteria` (duas implementações do seletor) — mitigar reutilizando os predicados por critério; (b) mapear `reprovar… | **SEL-1** (critério de estabilidade), **A7-1** (limiares R1 dependem do reparo do piso), **FAM-1** (R1 corrigido depende da família), **PF-3/PF-inf** (R2 usa PF; PF precisa de semântica única), decis… | `learning/selector.py` (novo `check_criteria_forward`), docs Fase 4 (§8.2, §4.8). |
 | BIN-1 | importante | P1 | B | métrica complementar enganosa (60 vitórias de +1% e 40 derrotas de −3% dão expectância −0,6%/trade com `binomial_pvalue(60,100)=0,0284`); win rate e expectância se desacoplam com payoff assimétrico e… | baixo. O que pode quebrar: quase nada — a quarentena é documentação + guarda de leitura; o risco está em *não* fazer: alguém citar o binomial como evidência. Remover o cálculo quebraria compatibilida… | nenhuma técnica. Depende de proposta futura de hipótese nula adequada (gap aberto — ver §3.1); essa proposta, quando existir, precisa de pré-registro e decisão humana antes de qualquer uso decisório.… | `strategies/metrics.py` (`binomial_pvalue`, `:222`, `compute_metrics:297`), `learning/adapters.py` (`:65`, mapeamento), `core/contracts.py`, docs Fase 4 (§4.5.3, que admite a limitação sem resolvê-la… |
-| COST-1 | importante | P1 | B | todos os números decisórios dependem da hipótese exata (0,1%/5 bps); A6 não é executável hoje. | médio. O que pode quebrar: (a) segunda rodada por avaliação triplica o custo computacional do lab (mitigar com U12, cache); (b) `LabConfig` tem custo único fixo (`lab.py:114-115`) — estender o config… | decisão humana **DH-§8.6 / DH-F4.6** (custos B3/FIIs: emolumentos ~0,03%, slippage 10 bps; tratamento de proventos) — sem `forward_costs_v1` congelado não há o que sensibilizar; **DH-F4.5** (A6: cust… | `learning/lab.py`, `learning/selector.py`, `core/contracts.py`, docs Fase 4 (§3.4, §8.1 A6). |
 | WF-1 | importante | P1 | B | o doc diz "≈48 anos para 1d" mas 1d B3 exige 69,6 anos (só vale a 365 dias/ano); e os blocos repartem trades de um único backtest global — testam consistência do resultado, não do processo de geração… | baixo. O que pode quebrar: é correção de documentação + desenho de critério; o risco é *conceitual*: se A8 for mantido como "substituto" do WF sem registrar a perda metodológica, decisões futuras her… | **SEL-1** (a decisão do reparo do `== 6` precisa da aritmética correta); **SEL-2** (A8/R4 usam blocos — a semântica "sem avaliação" vs. "falha" precisa estar definida); decisão humana **DH-F4.5** (ap… | docs Fase 4 (A8, §4.5/§8 — a aritmética por mercado: BTC 1h 2,00 anos; 1d cripto 48,0 anos; 1d B3 69,6 anos); futuro `check_criteria_forward` em `learning/selector.py` (SEL-2); `strategies/walkforwar… |
 | NMONTHS | menor | P2 | A | a docstring diz "12 meses completos" mas o código aceita qualquer mês com ≥1 trade (12 meses esparsos em 4 anos passam o portão); a média reamostrada é ponderada por trades, não por meses; trade de 3… | baixo. O que pode quebrar: mudar a *definição* (em vez da docstring) mudaria `n_months` de avaliações existentes e o portão do bootstrap — por isso o reparo é só documentação + teste de definição, sa… | nenhuma de outros problemas; decisão humana só se for proposta mudança de definição (não proposta aqui — sinalizar como decisão em aberto, não tomar). | `strategies/bootstrap.py` (docstring de `block_bootstrap_expectancy`, `:28-70`), `learning/lab.py:391` (mês = `entry_time.strftime("%Y-%m")`), docs Fase 4 (A2). |
 | M13 | importante | P1 | A | propriedade verificada manualmente (duas execuções → dicts idênticos, sha256 `91607e09293753bd`) pode regredir silenciosamente numa mudança futura. | baixo. O que pode quebrar: teste com a configuração de produção (seed 7, 10.000 resamples) é mais lento que o sintético atual (seed 42/200 resamples) — medir o tempo e, se necessário, isolar o teste… | nenhuma de outros problemas; pré-requisito da correção **B5** (Fase 4 §4.1.3 teste (b) já exige este teste — coordenar para não duplicar). | `tests/test_exp0_bootstrap.py` (`:28` só fixa seed 42/ 200 resamples em sintético). |
@@ -1321,10 +1321,10 @@ Referências internas ("01 §2.x" etc.) apontam para os rascunhos-fonte em
 | C14 | **PERF + U12 → U01 (e mitigam U03).** Rodada barata é pré-requisito do ciclo contínuo; o cache mitiga o custo ×3 da sensibilidade de custos. Implementar os dois juntos para não haver duas implementações do mesmo cache. | 03 §1 (PERF), §2 (U01); 02 §4 (U12); 01 §2.1 |
 | C15 | **TEST-FRACO (8 testes do ciclo) → U01.** Os testes do ciclo são o oráculo do gatilho por dado novo; escrevê-los antes da correção B5 fixaria o bug como esperado — por isso vão depois de B5 e antes de U01. | 03 §1 (TEST-FRACO), §2 (U01) |
 | C16 | **B5 → I14 → U11; MON-1 → U11; MON-2 (com DH-F4.5) → U11.** O monitor só tem valor com IC confiável, seção de bootstrap e drawdown correto. | 03 §1 (I14, MON-1, MON-2), §2 (U11) |
-| C17 | **G1 (inventário + imposição) → qualquer reexecução/registro novo de experimento.** A governança de experimentos é declarada, não imposta; reexecutar EXP-1/EXP-2 ou gravar experimento sem `require()` repete o defeito que G1 corrige. Ver §6.1 nº 12: G1 é dividido — inventário na fase A, imposição no portão de entrada da fase B. | 02 §2 (G1) |
-| C18 | **M4 + M10 + M6/D8 → D2/I7 + D6.** A atestação e a convenção de contagem só fecham limpas se o manifesto declarar `coverage`/`tables_covered`/`publication_commit` e o nome correto for "espelho local". Ver §6.1 nº 10: os três itens P2 são puxados para a fase A (só documentação, risco zero). | 02 §2–§3 |
-| C19 | **NMONTHS → I13, U04, SEL-MIX.** A definição real de mês ("mês com ≥1 trade de entrada") tem de estar fixada antes de `bootstrap_eval_detailed` devolver `n_months` e do bootstrap por célula usá-lo. Ver §6.1 nº 11: a correção de docstring (só texto) é puxada para a fase A. | 01 §1.8, §1.14; 01 §2.2 |
-| C20 | **M13 = teste (b) do B5.** O teste de determinismo do bootstrap com a configuração de produção (seed 7, 10.000 resamples) é o item (b) dos 9 testes de regressão da Fase 4 §4.1.3 — um só teste, sem duplicata. Ver §6.1 nº 8. | 01 §1.9; Fase 4 §4.1.3 item 6 |
+| C17 | **G1 (inventário + imposição) → qualquer reexecução/registro novo de experimento.** A governança de experimentos é declarada, não imposta; reexecutar EXP-1/EXP-2 ou gravar experimento sem `require()` repete o defeito que G1 corrige. Ver §10.1 nº 12: G1 é dividido — inventário na fase A, imposição no portão de entrada da fase B. | 02 §2 (G1) |
+| C18 | **M4 + M10 + M6/D8 → D2/I7 + D6.** A atestação e a convenção de contagem só fecham limpas se o manifesto declarar `coverage`/`tables_covered`/`publication_commit` e o nome correto for "espelho local". Ver §10.1 nº 10: os três itens P2 são puxados para a fase A (só documentação, risco zero). | 02 §2–§3 |
+| C19 | **NMONTHS → I13, U04, SEL-MIX.** A definição real de mês ("mês com ≥1 trade de entrada") tem de estar fixada antes de `bootstrap_eval_detailed` devolver `n_months` e do bootstrap por célula usá-lo. Ver §10.1 nº 11: a correção de docstring (só texto) é puxada para a fase A. | 01 §1.8, §1.14; 01 §2.2 |
+| C20 | **M13 = teste (b) do B5.** O teste de determinismo do bootstrap com a configuração de produção (seed 7, 10.000 resamples) é o item (b) dos 9 testes de regressão da Fase 4 §4.1.3 — um só teste, sem duplicata. Ver §10.1 nº 8. | 01 §1.9; Fase 4 §4.1.3 item 6 |
 
 ### 5.3 Tabela consolidada — todos os 63 problemas e 20 upgrades
 
@@ -1336,7 +1336,7 @@ Referências internas ("01 §2.x" etc.) apontam para os rascunhos-fonte em
 | ID | Pri | Depende de | Pré-requisito de |
 |---|---|---|---|
 | FAM-1 | P0 | A7-1 (m real entra no piso), B5, U17 (implementação), DH-§8.4/DH-F4.5 (alfa 0,01/0,04 + tabela nova + V2 em m=15 ou família separada) | SEL-2, U17, qualquer recorrigição ou nova significância (C3) |
-| A7-1 | P0 | FAM-1 (m real), U17, DH-§8.4/DH-F4.5 (escolher entre aumentar N, repartir alfa, mudar A7, ou combinar) | FAM-1 (circular — ver §6.1 nº 7), SEL-2, congelamento de critérios (C5) |
+| A7-1 | P0 | FAM-1 (m real), U17, DH-§8.4/DH-F4.5 (escolher entre aumentar N, repartir alfa, mudar A7, ou combinar) | FAM-1 (circular — ver §10.1 nº 7), SEL-2, congelamento de critérios (C5) |
 | SEL-1 | P0 | WF-1 (aritmética correta), FAM-1, DH-§8.5 (reparo (a)–(d)) | SEL-2, qualquer decisão forward que use WF (C6) |
 | SEL-2 | P0 | SEL-1, A7-1, FAM-1, PF-3/PF-inf, DH-F4.3 (C6), DH-F4.5 (limiares R1–R4) | Decisões forward com reprovação |
 | BIN-1 | P1 | Nenhuma técnica; gap aberto (nulo alternativo a propor + pré-registrar + DH) | Nada (quarentena verificável; o binomial nunca decide) |
@@ -1370,7 +1370,7 @@ Referências internas ("01 §2.x" etc.) apontam para os rascunhos-fonte em
 | M4 | P2 | D2/I7 | D2/I7, M6/D8 (C18) |
 | M10 | P2 | D2/I7; U13 (carimbo externo de verdade) | D2/I7, honestidade do nome (C18) |
 | CLEAR-RO | P1 | Nenhuma; DH: confirmar que a liberação segue só por decisão humana | Trilha de auditoria da saída de somente-leitura |
-| VERIF-OK | P1 | N1 (causa mais provável de mismatch); ver §6.1 nº 6 (ambiguidade de reprodução) | Confiança no veredito de `verify_integrity()` |
+| VERIF-OK | P1 | N1 (causa mais provável de mismatch); ver §10.1 nº 6 (ambiguidade de reprodução) | Confiança no veredito de `verify_integrity()` |
 | FLOCK | P2 | Nenhuma | Nada (só plataformas sem fcntl) |
 | GITIGNORE | P1 | F4-BASE (exceção `!storage/forward/` decidida junto; `evidencias/` NÃO é ignorado — versionado por desenho) | Commits seguros |
 | ABS-PATH | P2 | M10 (mesmo caminho `~/.orion-anchors`) | Portabilidade |
@@ -1395,16 +1395,16 @@ Referências internas ("01 §2.x" etc.) apontam para os rascunhos-fonte em
 | M12 | P1 | Nenhuma de correção (guarda contra o contrato, não contra o comportamento atual do critério 1) | Robustez de `recommend()` |
 | M11 | P1 | B5 (`bootstrap_status`/`reason`) | Auditoria do critério 1 |
 | I14 | P1 | B5; DH só se tocar o contrato `PerformanceSnapshot` (solução preferida evita: ler `evaluations` direto) | U11; visibilidade da ausência de IC |
-| SAMP-1 | P1 | B5, U06; DH: valor do mínimo global de existência (ver §6.2 A1) | Confiança em `learn()` |
+| SAMP-1 | P1 | B5, U06; DH: valor do mínimo global de existência (ver §10.2 A1) | Confiança em `learn()` |
 | MON-1 | P1 | Nenhuma | U11; `detect_degradation` correto |
 | MON-2 | P1 | B5, I14, U11, DH-F4.5 (limiares do monitor) | Degradação com IC |
 | MORTO | P2 | Nenhuma; DH só se o Atlas quiser manter `data/stooq.py` como referência histórica | Nada |
-| DUP | P2 | B5, SEL-PF primeiro (unificação do PF é o caso urgente) | Manutenibilidade; ver §6.1 nº 4 (fusão trend_rsi/breakout excluída) |
+| DUP | P2 | B5, SEL-PF primeiro (unificação do PF é o caso urgente) | Manutenibilidade; ver §10.1 nº 4 (fusão trend_rsi/breakout excluída) |
 | GOD | P2 | B5, SEL-PF, SEL-MIX primeiro (não refatorar código que ainda vai mudar de regra) | Nada |
 | DEP | P1 | Nenhuma (pin = fato do ambiente testado, não troca de major) | Reprodutibilidade |
 | TEST-FRACO | P1 | B5, EVO-1/EVO-2 (o comportamento corrigido é o oráculo) | U01 (C15) |
 | PERF | P1 | U12 (coordenar — C14) | U01; custo das rodadas forward |
-| DOCS | P1 | B5 (estado correto dos 14 aprendizados só existe após a errata), D2/I7 (mesmo arquivo `PROVA_ANCORA_EXTERNA.md` — ver §6.1 nº 9) | Verdade documental do pacote de auditoria |
+| DOCS | P1 | B5 (estado correto dos 14 aprendizados só existe após a errata), D2/I7 (mesmo arquivo `PROVA_ANCORA_EXTERNA.md` — ver §10.1 nº 9) | Verdade documental do pacote de auditoria |
 | UNUSED-IMPORTS | P2 | Nenhuma | Nada |
 | NO-FROZENDICT | P2 | B5 (não mexer nos summaries que B5 reescreve antes de B5 estar pronto) | Nada |
 | SLEEPS | P2 | Nenhuma; A3/A4 se o race exposto for no código de produção | Nada (risco flaky não provado) |
@@ -1457,7 +1457,7 @@ FAM-1 ──► U17 (livro-razão) ──► SEL-1 (via WF-1, DH-§8.5) ──�
 **Por que esta é a mais longa (e não a do B5):** a cadeia do B5 (B5 → EVO-1 → EVO-2 → U08)
 tem 4 elos; a cadeia de dados (H1 → T1 → Q1/Q2 → U05) tem 4 elos; a cadeia estatística
 acima tem 8 elos porque FAM-1 e A7-1 dependem um do outro (o círculo só se rompe pela
-decisão humana DH-§8.4 — ver §6.1 nº 7) e porque SEL-MIX só se completa com U04, que por
+decisão humana DH-§8.4 — ver §10.1 nº 7) e porque SEL-MIX só se completa com U04, que por
 sua vez só se completa com SEL-2/B5. Qualquer atraso em DH-§8.4 atrasa toda a cadeia;
 nenhum elo pode ser antecipado sem violar a dependência (em especial, não se pode
 "adiantar" SEL-2 com a família errada nem SEL-MIX sem o IC por célula).
@@ -1510,14 +1510,16 @@ correção de integridade com mudança de critério estatístico no mesmo commit
   cache com o custo registrado — aceitável, porque o custo é medido, não escondido.
 - **(R6)** U20 sai da fase E para a fase F, após DOCS, do qual depende.
 - **(R7)** A fase B é ordenada internamente como: decisão DH-§8.4 → FAM-1/U17 →
-  WF-1 → SEL-1 → PF-3/PF-inf → SEL-2 → COST-1/U03 → BIN-1. A7-1 não é "um item no
+  WF-1 → SEL-1 → PF-3/PF-inf → COST-1/U03 → SEL-2 → BIN-1. A7-1 não é "um item no
   meio": a decisão sai antes da fase e a implementação do piso (N) é o primeiro
   commit da fase, porque FAM-1 precisa do `m` máximo suportado por marco.
+  (Ordem P-27/D-X21, Wave 3/4: COST-1/A6 antes de SEL-2 — nenhuma
+  aprovação pode depender de custos antes de a sensibilidade existir.)
 
 ### Fase A — Fundações / integridade
 
 **O que entra:** N1, N2 (mesmo commit, testes separados), VERIF-OK (reproduzir primeiro;
-se não reproduzir, fechar como "não reproduzido" com o teste como prova — §6.1 nº 6),
+se não reproduzir, fechar como "não reproduzido" com o teste como prova — §10.1 nº 6),
 CLEAR-RO, SET-FREEZE, B5 completo (erros tipados, `bootstrap_eval_detailed`, `_verdict`,
 `_global_confidence`, I13, I15, PF-None, B5b, teste de determinismo M13 como teste (b)
 do pacote B5), as 14 erratas append-only + `AnalysisReport` consolidado, G-LUFFY
@@ -1568,10 +1570,11 @@ antigo canoniza `0.0` como `0.0`.
 FAM-1 + U17 (livro-razão, tabela nova append-only com o rigor da Fase 2);
 WF-1 (aritmética por mercado + perda metodológica dos blocos declarada em doc);
 SEL-1 (reparo escolhido em DH-§8.5); PF-3 + PF-inf (semântica única de PF);
-SEL-2 (novo `check_criteria_forward`, R1–R4); COST-1 + U03 (sensibilidade a custos);
+COST-1 + U03 (sensibilidade a custos); SEL-2 (novo `check_criteria_forward`, R1–R4);
 BIN-1 (quarentena: rótulo "métrica complementar — nunca critério de aprovação" +
 guarda de leitura; o gap do nulo permanece aberto); M13 já fechado na fase A
 (verificação apenas); BORDA — metade de fronteira (testes com dados sintéticos).
+(Ordem P-27/D-X21, Wave 3/4: COST-1/A6 antes de SEL-2.)
 
 **O que fica de fora:** qualquer afirmação por regime (fase C); qualquer reexecução
 que grave experimento sem aprovação vinculada (a imposição G1 é gate de entrada
@@ -1581,6 +1584,8 @@ que DH-§8.4/DH-§8.5/DH-F4.5 autorizaram.
 **Gate de entrada:** DH-§8.4 decidida (opção (a), (b), (c) ou (a)+(b) — antes de
 observar resultados); DH-§8.5 decidida (reparo (a)–(d); se (b), a fração mínima);
 DH-F4.3 decidida (C6: mapeamento via `evidence_summary` ou ampliação do enum);
+DH-F4.5 decidida (critérios do seletor forward, incluindo o multiplicador A6
+×1,5 — P-27/D-X21, Wave 3/4: sem ela, SEL-2 não tem os limiares que aplica);
 DH-§8.6/DH-F4.6 decidida (`forward_costs_v1` + proventos — sem ela, COST-1/U03 não
 têm o que sensibilizar); imposição G1 ativa (C17); fase A com gate de saída passado.
 
@@ -1613,7 +1618,7 @@ SEL-MIX (IC próprio por célula; campo marcado "sem IC próprio" onde a célula
 tem ≥ 12 meses); SEL-PF (unificação com a definição canônica de PF-3); M11 (motivos
 distintos do critério 1); M12 (guarda explícita antes do sort em `recommend`);
 SAMP-1 (mínimo global em `learn()` — para afirmação, A1 = 30; o piso de existência
-do registro segue a decisão pendente da §6.2 A1); I14 (seção de bootstrap no
+do registro segue a decisão pendente da §10.2 A1); I14 (seção de bootstrap no
 relatório, lendo `evaluations` direto, sem mudar o contrato); MON-1; MON-2
 (verificação de I13, I15, PF-None: os testes passam após B5, sem reimplementação);
 EVO-2 por último (depende de EVO-1, SEL-MIX/U04 e SAMP-1).
@@ -1649,7 +1654,7 @@ medido em `record_contexts`) + U12 (cache por hash + reexecução incremental,
 implementados juntos — C14) e os 8 testes mínimos do ciclo de TEST-FRACO (C15);
 H1 (implementação conforme DH-§8.3 — opções A/B + destino dos testes de regressão);
 T1 (persistência de `data_manifest_ref`); Q1 (sinalização de volume zero no
-manifesto; o bloqueio total depende da decisão de destino — §6.2 A7);
+manifesto; o bloqueio total depende da decisão de destino — §10.2 A7);
 Q2 (registro de troca de timeframe); GAPS (lista completa de gaps + cobertura
 declarada pelo lab); PROV (marcação de proventos no manifesto + recusa de
 comparação entre tratamentos); TOKEN-QS (header ou sanitização de logs, conforme
@@ -1699,7 +1704,7 @@ o motivo; nunca silenciosamente.
    revisões, relacionada a DH-F4.11).
 5. **U18** (depende de SEL-PF, SEL-MIX, U02) e **U07** (depende de B5 e DOCS-parcial:
    o placar usa os dados corrigidos; a substituição da prosa à mão completa-se na
-   fase F — ver §6.1 nº 16).
+   fase F — ver §10.1 nº 16).
 6. **U15** (protocolo; depende de FAM-1/U17 — o protocolo sem o livro-razão é só
    texto, e isso é declarado no próprio documento) e **U10** (só o desenho
    estatístico; depende de SEL-MIX/U04 + DH de pré-registro; a implementação do
@@ -1748,7 +1753,7 @@ critério objetivo", nunca dado como resolvido); DEP (pin + lock, instalação l
 testada na VM); IDX (medido com U12 — se o índice não for o gargalo, registra-se
 o tempo medido e arquiva-se, não se corrige por palpite); U20 (memória de erros
 recorrentes, com o B5 como primeiro modo catalogado); MORTO (remoção de código
-morto — `trend_rsi.py` vs `trend_rsi_breakout.py` **não** se fundem, §6.1 nº 4);
+morto — `trend_rsi.py` vs `trend_rsi_breakout.py` **não** se fundem, §10.1 nº 4);
 DUP (unificação das duplicações restantes, com testes de equivalência por call
 site); GOD (refatoração por função, com equivalência até a 4ª casa decimal);
 UNUSED-IMPORTS (linter F401 = 0); NO-FROZENDICT (após B5); SLEEPS (sincronização
@@ -1826,7 +1831,7 @@ para que não sejam "corrigidos" por engano):
 - **M13 (P1) vs. teste (b) do B5:** não são dois trabalhos — é um só teste, de
   propriedade do pacote B5 (fase A). M13 fecha quando o teste (b) passa (C20).
 - **FAM-1/A7-1 (ambos P0, dependência circular):** a prioridade é a mesma; o que se
-  ordena é a decisão humana antes da implementação (§6.1 nº 7).
+  ordena é a decisão humana antes da implementação (§10.1 nº 7).
 - **G1 (P0) na fase D da sugestão vs. reexecuções das fases B/C:** resolvido pela
   divisão do item (R3) — a prioridade P0 é respeitada pela imposição no portão de
   entrada da fase B, não pelo adiamento para a fase D.
@@ -1875,7 +1880,7 @@ tomada neste plano.
 
 | # | Decisão | O que trava | Opções | Fase |
 |---|---|---|---|---|
-| DH-C.1 | **SAMP-1** — Valor do mínimo global de existência do registro em `learn()` (abaixo do qual nem se grava aprendizado) | SAMP-1. A1 = 30 para afirmação já está fixado; o piso de existência é o ponto em aberto | A definir e registrar antes de implementar; não propor número sem pré-registro (ver §6.2 A1) | C |
+| DH-C.1 | **SAMP-1** — Valor do mínimo global de existência do registro em `learn()` (abaixo do qual nem se grava aprendizado) | SAMP-1. A1 = 30 para afirmação já está fixado; o piso de existência é o ponto em aberto | A definir e registrar antes de implementar; não propor número sem pré-registro (ver §10.2 A1) | C |
 | DH-C.2 | **I14** — Se o Atlas preferir campo novo no contrato `PerformanceSnapshot` em vez de ler `evaluations` direto | I14 (só se preferir mudar o contrato; a solução preferida evita) | Ler `evaluations` direto (recomendado, sem mudar contrato) ou campo novo (mudança de contrato + migração + aprovação explícita) | C |
 | DH-C.3 | **U04** — Se o IC (de PF e por célula) vira critério futuro | Uso decisório do IC de PF/por célula; a implementação descritiva não depende dela | Descritivo (nesta rodada) ou critério (só com DH-F4.5) | C (para uso futuro) |
 | DH-C.4 | **B5b** — Se o Atlas quiser que hipótese motora exija IC positivo para existir | Geração de hipóteses motoras (hoje: citar o IC, sem afirmar vantagem) | Exigir IC positivo ou só citar o IC | C |

@@ -251,6 +251,12 @@ continua sendo pré-condição para julgá-lo e incluí-lo na família
 de testes da EXP-1. A família da EXP-1, por enquanto, tem as 14
 combinações (2 estratégias × 7 séries) — sem o experimento de 90%.
 
+**Veredito (Wave 2c, 11/12/2026 — decisão do coordenador):
+ENCERRADO — o experimento não existe: busca exaustiva Wave 2b,
+10/12/2026 (docs/FASE3_EXPERIMENTO_90_PROVA.md).** A pergunta fica
+preservada no histórico acima; a pendência de "localizar o original"
+está fechada — não há o que localizar.
+
 **Regra de julgamento:** se os 90% não sobreviverem à metodologia
 corrigida, o resultado é classificado como específico do backtest
 (sorte, amostra pequena ou contaminação) — e não como vantagem. Se
@@ -328,6 +334,9 @@ Depois da EXP-0, e só com nova autorização:
    registrar como pendência; localizar o original continua sendo
    pré-condição para julgá-lo e incluí-lo na família de testes.
    Família da EXP-1, por enquanto: 14 combinações.**
+   **Veredito (Wave 2c, 11/12/2026 — decisão do coordenador):
+   ENCERRADO — o experimento não existe: busca exaustiva Wave 2b,
+   10/12/2026 (docs/FASE3_EXPERIMENTO_90_PROVA.md).**
 2. Obter e testar o token Brapi (§5).
    **Concluído em 06/12/2026 — token conectado (custom.brapi) e
    verificado (HGLG11 retornou dados).** O token fica no cofre
@@ -363,6 +372,11 @@ Depois da EXP-0, e só com nova autorização:
    do Atlas sobre o holdout (ver §9.8).**
 5. Re-rodar a reavaliação no histórico de 4 anos com a metodologia
    corrigida, incluindo a investigação do experimento de 90%.
+   **Veredito (Wave 2c, 11/12/2026 — decisão do coordenador):
+   ENCERRADO — o experimento não existe: busca exaustiva Wave 2b,
+   10/12/2026 (docs/FASE3_EXPERIMENTO_90_PROVA.md). A investigação
+   incluída neste passo não encontrou o experimento; a pendência de
+   "localizar" está fechada.**
    **Concluído em 06/12/2026 (Debi) — SOMENTE DESENVOLVIMENTO.**
    Ordem do Atlas: holdout fechado, sem consulta nem avaliação no
    passo 5; executar só a parte de desenvolvimento (24 meses, warm-up
@@ -382,6 +396,9 @@ Depois da EXP-0, e só com nova autorização:
    linhas; piso do orçamento diário 250 → 240 por causa dos
    feriados). **O experimento de 90% não foi identificado (ver
    §3); a família fica com as 14 combinações.**
+   **Veredito (Wave 2c, 11/12/2026 — decisão do coordenador):
+   ENCERRADO — o experimento não existe: busca exaustiva Wave 2b,
+   10/12/2026 (docs/FASE3_EXPERIMENTO_90_PROVA.md).**
 6. Apresentar vereditos e aguardar decisão antes de qualquer nova
    estratégia ou da Etapa seguinte (`core`/`dashboard`).
    **Concluído em 06/12/2026 (Debi):** vereditos apresentados ao
@@ -532,6 +549,9 @@ integridade dos resultados.
   novas estratégias e abertura do holdout.
 - Localizar o experimento dos 90% continua pendente, mas não impede
   a correção técnica da EXP-0.
+  **Veredito (Wave 2c, 11/12/2026 — decisão do coordenador):
+  ENCERRADO — o experimento não existe: busca exaustiva Wave 2b,
+  10/12/2026 (docs/FASE3_EXPERIMENTO_90_PROVA.md).**
 
 ### 9.8 Veredito do Loide e decisões do Atlas (06/12/2026)
 
