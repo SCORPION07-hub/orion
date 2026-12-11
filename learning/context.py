@@ -20,7 +20,7 @@ Função pura: nenhum acesso a banco de dados aqui. A persistência
 """
 import math
 import uuid
-from datetime import timezone
+from datetime import datetime, timezone
 
 import numpy as np
 import pandas as pd
@@ -95,6 +95,66 @@ def _as_utc_datetime(value):
     return dt.astimezone(timezone.utc)
 
 
+def _parse_stored_asof(value):
+    """Converte um ``as_of`` armazenado para ``datetime`` UTC (I-49).
+
+    ``existing_context_asofs()`` devolve as strings ISO gravadas
+    (``...Z``); ``datetime.fromisoformat`` é ~1000× mais rápido que
+    ``pd.to_datetime`` por valor — o caminho antigo gastava ~17 s
+    só convertendo 20 mil instantes na 2ª chamada de
+    ``record_contexts``. A comparação continua no domínio
+    datetime, robusta a variações de formato (``Z`` vs ``+00:00``,
+    com ou sem microssegundos). Valores que o caminho rápido não
+    entende caem no ``_as_utc_datetime`` original; nunca há falha
+    silenciosa nem falso "já existe".
+    """
+    if isinstance(value, datetime):
+        dt = value
+    elif isinstance(value, str):
+        try:
+            dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return _as_utc_datetime(value)
+    else:
+        return _as_utc_datetime(value)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _floats_or_none(values) -> list:
+    """Converte uma coluna numérica para ``float | None`` (I-49).
+
+    Idêntico a aplicar ``_as_float_or_none`` a cada elemento: após
+    ``compute_context_frame`` as colunas são float64 (``NaN``/inf
+    viram ``None``). ``float(v)`` sobre ``np.float64`` devolve o
+    mesmo valor Python; ``math.isfinite`` cobre ``NaN`` e infinito.
+    """
+    arr = np.asarray(values, dtype=float)
+    return [float(v) if math.isfinite(v) else None for v in arr]
+
+
+def _as_utc_datetimes(values) -> list:
+    """Vetoriza ``_as_utc_datetime`` sobre uma coluna de instantes.
+
+    Mesmo resultado, linha a linha: naive -> UTC, tz-aware ->
+    convertido para UTC. ``NaT`` levanta ``ValueError`` (como o
+    caminho por linha). Séries sem dtype datetime (objetos
+    heterogêneos) caem no caminho por linha original.
+    """
+    series = pd.to_datetime(values)
+    if not pd.api.types.is_datetime64_any_dtype(series.dtype):
+        return [_as_utc_datetime(v) for v in values]
+    if series.isna().any():
+        raise ValueError(
+            "timestamp NaT não pode ser convertido para datetime UTC")
+    if series.dt.tz is None:
+        series = series.dt.tz_localize("UTC")
+    else:
+        series = series.dt.tz_convert("UTC")
+    return list(series.array.to_pydatetime())
+
+
 def compute_context_frame(df: pd.DataFrame) -> pd.DataFrame:
     """Devolve uma cópia do DataFrame com as colunas de contexto.
 
@@ -142,21 +202,42 @@ def build_contexts(df: pd.DataFrame, symbol: str, timeframe: str,
     ``warm_up`` informado e ``features_version`` é ``"ctx-v1"``.
     Se ``len(df) <= warm_up``, devolve lista vazia. Levanta
     ``ValueError`` se faltarem colunas obrigatórias.
+
+    Implementação (I-49): o laço por linha com ``iterrows`` +
+    ``row[...]`` + ``classify_regime`` + ``_as_float_or_none`` por
+    valor foi substituído por extração vetorizada das colunas
+    (``to_numpy``/``to_pydatetime``) e um ``zip`` sobre listas
+    Python. O ``regime`` é reutilizado da coluna já calculada por
+    ``compute_context_frame`` (mesma função, mesmos valores — não
+    reclassificado). Os contextos produzidos são IDÊNTICOS aos do
+    caminho antigo (teste golden em
+    ``tests/test_wave2b_i49_context.py``); só a construção do
+    ``MarketContext`` por linha permanece, por ser o contrato.
     """
     if warm_up < 0:
         raise ValueError("warm_up não pode ser negativo")
     frame = compute_context_frame(df)
+    sliced = frame.iloc[warm_up:]
+    if len(sliced) == 0:
+        return []
+    as_ofs = _as_utc_datetimes(sliced["timestamp"])
+    regimes = sliced["regime"].to_numpy()
+    adx14s = _floats_or_none(sliced["adx14"])
+    vols = _floats_or_none(sliced["realized_vol_20"])
+    ratios = _floats_or_none(sliced["volume_ratio"])
     contexts = []
-    for _, row in frame.iloc[warm_up:].iterrows():
-        contexts.append(MarketContext(
+    append = contexts.append
+    for as_of, regime, adx14, vol, ratio in zip(
+            as_ofs, regimes, adx14s, vols, ratios):
+        append(MarketContext(
             context_id=str(uuid.uuid4()),
             symbol=symbol,
             timeframe=timeframe,
-            as_of=_as_utc_datetime(row["timestamp"]),
-            regime=classify_regime(row["adx14"]),
-            adx14=_as_float_or_none(row["adx14"]),
-            realized_vol_20=_as_float_or_none(row["realized_vol_20"]),
-            volume_ratio=_as_float_or_none(row["volume_ratio"]),
+            as_of=as_of,
+            regime=regime,
+            adx14=adx14,
+            realized_vol_20=vol,
+            volume_ratio=ratio,
             warm_up_rows=int(warm_up),
             features_version=FEATURES_VERSION,
         ))
@@ -170,15 +251,17 @@ def record_contexts(memory, df: pd.DataFrame, symbol: str,
 
     Instantes já presentes para ``(symbol, timeframe,
     features_version)`` são pulados — a deduplicação é por
-    ``(symbol, timeframe, as_of)``, consultando
-    ``memory.fetch_all("contexts")``. Reexecutar com os mesmos
-    dados não duplica nada. Devolve os ``context_id`` gravados.
+    ``(symbol, timeframe, as_of)``, consultando o lookup indexado
+    ``memory.existing_context_asofs()`` (I-49; antes, um
+    ``fetch_all("contexts")`` varria e materializava a tabela
+    inteira, e cada ``as_of`` era convertido com ``pd.to_datetime``
+    — ~17 s só de dedup na 2ª chamada com 20 mil linhas).
+    Reexecutar com os mesmos dados não duplica nada. Devolve os
+    ``context_id`` gravados.
     """
-    existing = set()
-    for row in memory.fetch_all("contexts"):
-        if (row["symbol"] == symbol and row["timeframe"] == timeframe
-                and row["features_version"] == FEATURES_VERSION):
-            existing.add(_as_utc_datetime(row["as_of"]))
+    existing = {_parse_stored_asof(s) for s in
+                memory.existing_context_asofs(
+                    symbol, timeframe, FEATURES_VERSION)}
     recorded = []
     # Uma só transação para o lote: sem ela, cada append é uma
     # transação com fsync (synchronous=FULL) e 17 mil contextos

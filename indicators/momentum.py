@@ -4,7 +4,6 @@ Método de Wilder (suavização alpha=1/14).
 - Série só de altas -> RSI 100; só de quedas -> 0; plana -> 50.
 Só cálculo. Sem sinais.
 """
-import numpy as np
 import pandas as pd
 
 

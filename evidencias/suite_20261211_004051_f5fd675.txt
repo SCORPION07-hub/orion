@@ -1,0 +1,25 @@
+registrada: trend_rsi v1.0.0 -> REPROVADA (state_id=1)
+registrada: macd v1.0.0 -> EM INVESTIGACAO (state_id=2)
+registrada: trend_rsi_breakout v2.0.0 -> REPROVADA (state_id=3)
+integridade: ok (12 linhas verificadas)
+já registrada: trend_rsi v1.0.0 — pulando
+já registrada: macd v1.0.0 — pulando
+já registrada: trend_rsi_breakout v2.0.0 — pulando
+integridade: ok (13 linhas verificadas)
+registrada: trend_rsi v1.0.0 -> REPROVADA (state_id=1)
+registrada: macd v1.0.0 -> EM INVESTIGACAO (state_id=2)
+registrada: trend_rsi_breakout v2.0.0 -> REPROVADA (state_id=3)
+integridade: ok (12 linhas verificadas)
+.................................../usr/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=21910) is multi-threaded, use of fork() may lead to deadlocks in the child.
+  self.pid = os.fork()
+.........................................../home/hatch/workspace/orion/tests/test_core_fase3_n1_n2.py:131: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`). Please use a specific unit instead.
+  canonical_json({"dur": np.timedelta64("NaT")})
+............................................................................................../home/hatch/workspace/orion/tests/test_core_numpy_datetime.py:130: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`). Please use a specific unit instead.
+  self.mem.append_context(_context(np.datetime64("NaT")))
+.........../usr/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=21910) is multi-threaded, use of fork() may lead to deadlocks in the child.
+  self.pid = os.fork()
+.........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 688 tests in 219.332s
+
+OK

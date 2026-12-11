@@ -1,6 +1,6 @@
 """Reavaliação lab da EXP-1 no histórico de 4 anos (passo 5 do plano).
 
-Uso: .venv/bin/python scripts/reevaluate_lab.py
+Uso: .venv/bin/python scripts/reevaluate_lab.py --sessoes <sessoes.json>
 Lê storage/history_4y/ e aplica a metodologia corrigida (plano §2)
 SOMENTE na parte de desenvolvimento. Salva o resultado em
 storage/reports/reevaluation_lab_4y_<data>.json e imprime o relatório.
@@ -10,18 +10,33 @@ validação (últimos 12 meses do histórico) NÃO é consultado nem
 avaliado neste passo. A divisão do experimento é 24 meses de
 desenvolvimento e 12 meses de holdout, com 250 candles de
 aquecimento — não 60/40 das linhas avaliadas. Este script trunca a
-série no início do holdout antes de qualquer cálculo, de modo que
+série no início do holdout ANTES de qualquer cálculo, de modo que
 nenhum dado do holdout entra na avaliação. O walk-forward, o R1 e
 o bootstrap rodam sobre os trades do desenvolvimento. Apresentar
 os resultados e aguardar nova autorização antes de qualquer uso
 do holdout. Não alterar estratégias por iniciativa própria.
 
+CAMINHO GUARDADO (H1/P-38, Wave 2a; fluxo mint→load→bind, Wave 2c,
+item 3): cada uma das 7 séries só é lida com a sua HoldoutSession
+(``--sessoes``: JSON ``{"SIMBOLO/TIMEFRAME": sessão}``, mintadas por
+``core.governance.mint_holdout_session`` na cerimônia
+``scripts/sessao_holdout.py mint``). As sessões chegam NÃO VINCULADAS
+e são carregadas + vinculadas por
+``carregar_serie_guardada_com_vinculo`` (o caminho 2-tuplas só aceita
+sessão já vinculada). Sem as 7 sessões, o script recusa-se a rodar.
+Os índices de desenvolvimento vêm DAS SESSÕES VINCULADAS; a
+comprovação de warm-up roda SÓ sobre o desenvolvimento (I-71).
+Sem abertura autorizada, não há execução (P-38, opção A).
+
 Metodologia aplicada ao desenvolvimento: holdout limpo com
 aquecimento (indicadores recalculados por segmento), warm-up de
 250 candles (acima do mínimo de 200 do modo lab), B&H diluído,
-valores-p corrigidos por Bonferroni (família m=14 declarada antes
-de rodar), R1 e bootstrap em blocos com as regras corrigidas e
-documentadas.
+valores-p corrigidos por Bonferroni com o fator único 2m
+(família m=14 histórica — P-15/P-16: R1 e binomial corrigidos por
+×28, F-R1-2; o binomial é métrica complementar, nunca critério —
+BIN-1/P-26), R1 e bootstrap em blocos com as regras corrigidas e
+documentadas. O Holm secundário cobre os 2m=28 valores-p da
+janela (14 binomiais + 14 R1 — F-R1-3).
 
 Custos de exemplo (fee 0,1% por lado + slippage 5 bps — não é taxa
 universal). Estratégias v1 e parâmetros intactos. Sem operações
@@ -41,20 +56,33 @@ expectância líquida positiva, bootstrap em blocos favorável
 PF e Calmar dentro dos critérios, e correção de múltiplas
 tentativas. O valor-p binomial é métrica complementar.
 """
+import argparse
 import json
-import math
 import statistics
 import sys
 from datetime import date
+from functools import partial
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pandas as pd
 
-from data.history import load_history
 from indicators.compute import compute_all
 from indicators.warmup import verify_warmup
+from learning.adapters import (
+    _simulated_trade_return as _simulated_trade_return_canonico,
+)
+from reports.format import (
+    fmt_number as _fmt,
+    jsonable as _jsonable,
+    verdict_walkforward as verdict,
+)
+from sessao_holdout import (
+    carregar_sessoes,
+    carregar_serie_guardada_com_vinculo,
+)
 from strategies import (
     block_bootstrap_expectancy,
     bonferroni_adjust,
@@ -66,10 +94,10 @@ from strategies import (
     prepare_segment,
     r1_pvalue,
     run_backtest,
-    split_development,
     trend_rsi_signals,
     walk_forward_lab,
 )
+from strategies.r1 import r1_pvalue_corrigido
 
 FEE = 0.001
 SLIP_BPS = 5
@@ -80,7 +108,31 @@ N_R1_SIMS = 1000
 N_BOOTSTRAP = 10000
 R1_SEED_BASE = 42
 BOOTSTRAP_SEED = 7
-FAMILY_SIZE = 14  # 2 estratégias × 7 séries, declarado antes de rodar
+# Família histórica da EXP-1 (P-15): m=14 nos registros históricos.
+# Fator único 2m = 28 para R1 e binomial (P-16, F-R1-2).
+FAMILY_SIZE = 14
+FAMILY_FACTOR = 2 * FAMILY_SIZE
+
+
+def _binomial_corrigido(p_bruto):
+    """Binomial corrigido por ×2m = ×28 (F-R1-2). Complementar."""
+    return bonferroni_adjust(p_bruto, FAMILY_FACTOR)
+
+
+def _r1_corrigido(p_bruto):
+    """R1 corrigido Bonferroni: min(1, p·2·m), m=14 (F-R1-1)."""
+    return r1_pvalue_corrigido(p_bruto, FAMILY_SIZE)
+
+
+def _nivel_ic_sensibilidade():
+    """Nível do IC de sensibilidade: 1 − 0,05/28 (F-R1-2)."""
+    return bonferroni_confidence(FAMILY_FACTOR)
+
+
+def _holm_familia():
+    """Tamanho da família do Holm secundário: 2m = 28 (F-R1-3)."""
+    return FAMILY_FACTOR
+
 
 # (símbolo, fonte, timeframe, treino WF, teste WF, períodos/ano, proventos)
 ASSETS = [
@@ -94,67 +146,33 @@ ASSETS = [
 ]
 
 
-def verdict(summary):
-    n = summary["test_total_trades"]
-    if n == 0:
-        return "DESCARTAR — 0 trades no teste"
-    if n < 20:
-        return "SEM EVIDÊNCIA — amostra pequena (< 20 trades)"
-    pf = summary["test_pooled_profit_factor"]
-    mean_ret = summary["test_mean_return"]
-    prof = summary["test_profitable_windows"]
-    n_windows = summary["n_windows"]
-    if pf is not None and pf > 1.2 and mean_ret > 0 and prof * 2 > n_windows:
-        return "EVIDÊNCIA DE VANTAGEM"
-    if pf is not None and pf < 1.0 and mean_ret < 0:
-        return "DESCARTAR — PF < 1 e retorno médio negativo"
-    return "INVESTIGAR — resultado misto ou inconsistente"
+# I-06 (Wave 2c, leftover): ``verdict``/``_fmt``/``_jsonable``/
+# ``_simulated_trade_return`` eram cópias locais byte-idênticas dos
+# canônicos — agora importados de ``reports/format.py`` e de
+# ``learning/adapters.py`` (mesmo padrão de ``scripts/reevaluate.py``).
+# O canônico ``_simulated_trade_return`` não tem defaults: os defaults
+# do script (FEE/SLIP_BPS) são ligados via ``partial``, então as
+# chamadas existentes de 3 args continuam válidas e a fórmula vive
+# só em ``learning/adapters.py``.
+_simulated_trade_return = partial(
+    _simulated_trade_return_canonico, fee=FEE, slip_bps=SLIP_BPS)
 
 
-def _fmt(x, digits=4):
-    if x is None:
-        return "None"
-    if isinstance(x, float) and math.isinf(x):
-        return "inf"
-    return f"{x:.{digits}f}"
-
-
-def _jsonable(obj):
-    if isinstance(obj, float) and (math.isinf(obj) or math.isnan(obj)):
-        return "inf" if math.isinf(obj) and obj > 0 else None
-    if isinstance(obj, tuple):
-        return [_jsonable(v) for v in obj]
-    if isinstance(obj, dict):
-        return {k: _jsonable(v) for k, v in obj.items()}
-    if isinstance(obj, list):
-        return [_jsonable(v) for v in obj]
-    if hasattr(obj, "isoformat"):
-        return obj.isoformat()
-    return obj
-
-
-def _simulated_trade_return(closes, entry, exit_, fee=FEE,
-                            slip_bps=SLIP_BPS):
-    """Retorno líquido de um trade simulado (R1), capital unitário."""
-    slip = slip_bps / 10000.0
-    exec_in = closes[entry] * (1 + slip)
-    shares = (1 - fee) / exec_in
-    exec_out = closes[exit_] * (1 - slip)
-    cash = shares * exec_out * (1 - fee)
-    return cash - 1.0
-
-
-def evaluate_one(symbol, source, timeframe, train, test, ppy, proventos):
-    df, manifest = load_history(source, symbol, timeframe, period="4y")
-    warmup_proof = verify_warmup(df, WARM_UP, evaluated_rows=200, tol=1e-6)
-    # Divisão por calendário (Atlas, 06/12/2026): 24 meses de
-    # desenvolvimento, 12 meses de holdout, 250 de aquecimento.
-    # A série é truncada no início do holdout ANTES de qualquer
-    # cálculo — nenhum dado do holdout entra na avaliação.
-    dev_start_idx, dev_end_idx = split_development(
-        df, warm_up=WARM_UP, dev_months=DEV_MONTHS,
-        holdout_months=HOLDOUT_MONTHS)
-    df_dev = df.iloc[:dev_end_idx].copy()
+def evaluate_one(symbol, source, timeframe, train, test, ppy, proventos,
+                 session):
+    # Fluxo mint→load→bind (Wave 2c, item 3): a sessão chega NÃO
+    # VINCULADA; o carregamento + vínculo devolve a sessão vinculada,
+    # de onde vêm os índices de desenvolvimento.
+    df, manifest, session = carregar_serie_guardada_com_vinculo(
+        source, symbol, timeframe, session)
+    # Índices de desenvolvimento vindos DA SESSÃO (nunca divididos
+    # aqui). A série é truncada no início do holdout ANTES de
+    # qualquer cálculo — nenhum dado do holdout entra na avaliação.
+    dev_start_idx = session.dev_start_idx
+    dev_end_idx = session.dev_end_idx
+    # I-71: a comprovação de warm-up roda SÓ sobre o desenvolvimento.
+    warmup_proof = verify_warmup(df.iloc[:dev_end_idx], WARM_UP,
+                                 evaluated_rows=200, tol=1e-6)
     n = len(df)
     out = {"asset": symbol, "timeframe": timeframe, "source": source,
            "proventos": proventos, "rows": n,
@@ -172,10 +190,14 @@ def evaluate_one(symbol, source, timeframe, train, test, ppy, proventos):
                        "start": df["timestamp"].iloc[dev_end_idx].isoformat(),
                        "rows": n - dev_end_idx},
            "family_size": FAMILY_SIZE,
+           "family_factor": FAMILY_FACTOR,
+           "sessao": {"session_id": session.session_id,
+                      "approval_id": session.approval_id,
+                      "candidate": session.candidate},
            "costs": {"fee_pct": FEE, "slippage_bps": SLIP_BPS},
            "strategies": {}}
     # Série do walk-forward: só o desenvolvimento, com seu aquecimento.
-    wf_df = df.iloc[dev_start_idx - WARM_UP:dev_end_idx].copy()
+    wf_df = prepare_segment(df, dev_start_idx, dev_end_idx, WARM_UP)
     for s_idx, (name, fn) in enumerate(
             (("TrendRSI", trend_rsi_signals), ("MACD", macd_signals))):
         # Desenvolvimento: indicadores só sobre o segmento dev.
@@ -209,6 +231,8 @@ def evaluate_one(symbol, source, timeframe, train, test, ppy, proventos):
                   "n_sims": N_R1_SIMS,
                   "seed_base": R1_SEED_BASE + s_idx * N_R1_SIMS,
                   "pvalue": r1_pvalue(observed, simulated)}
+            # F-R1-1: o bruto nunca decide — registra-se o corrigido.
+            r1["pvalue_corrigido"] = _r1_corrigido(r1["pvalue"])
         # Bootstrap em blocos sobre os trades do desenvolvimento.
         boot = None
         if trades:
@@ -219,7 +243,8 @@ def evaluate_one(symbol, source, timeframe, train, test, ppy, proventos):
                     n_resamples=N_BOOTSTRAP, seed=BOOTSTRAP_SEED, ci=0.90)
             except ValueError as exc:
                 boot = {"insufficient": str(exc)}
-        # Correção de múltiplas tentativas (valor-p binomial).
+        # Correção de múltiplas tentativas (valor-p binomial):
+        # fator único 2m = 28 (F-R1-2). Complementar — nunca critério.
         p_raw = dev.get("win_rate_pvalue")
         out["strategies"][name] = {
             "development": dev,
@@ -227,7 +252,8 @@ def evaluate_one(symbol, source, timeframe, train, test, ppy, proventos):
             "r1": r1,
             "bootstrap": boot,
             "pvalue_raw": p_raw,
-            "pvalue_bonferroni": bonferroni_adjust(p_raw, FAMILY_SIZE),
+            "pvalue_binomial_corrigido": _binomial_corrigido(p_raw),
+            "pvalue_binomial_fator": FAMILY_FACTOR,
             "verdict": verdict(wf["summary"]),
         }
     return out
@@ -243,12 +269,14 @@ def _print_strategy(asset, tf, name, res):
           f"{_fmt(dev['expectancy'], 4)} | DD {_fmt(dev['max_drawdown'], 4)} "
           f"| vs B&H diluído {_fmt(dev['outperformance_diluted'])} | "
           f"tempo investido {_fmt(dev['time_in_market'], 2)} | "
-          f"valor-p binomial {_fmt(res['pvalue_raw'])} -> Bonferroni "
-          f"{_fmt(res['pvalue_bonferroni'])} (m={FAMILY_SIZE})")
+          f"valor-p binomial {_fmt(res['pvalue_raw'])} -> corrigido ×28 "
+          f"{_fmt(res['pvalue_binomial_corrigido'])} (complementar)")
     r1 = res["r1"]
     if r1:
         print(f"  R1: expectância observada {_fmt(r1['observed_expectancy'], 4)} "
-              f"| valor-p {_fmt(r1['pvalue'], 4)} ({r1['n_sims']} simulações)")
+              f"| valor-p bruto {_fmt(r1['pvalue'], 4)} -> corrigido "
+              f"{_fmt(r1['pvalue_corrigido'], 4)} (×28, m=14) "
+              f"({r1['n_sims']} simulações)")
     else:
         print("  R1: sem trades no desenvolvimento — não executado")
     boot = res["bootstrap"]
@@ -273,12 +301,28 @@ def _print_strategy(asset, tf, name, res):
         print("  AVISO: PF alto com poucos trades — não é prova de vantagem.")
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Reavaliação lab da EXP-1 (caminho guardado do "
+                    "holdout, H1/P-38).")
+    parser.add_argument(
+        "--sessoes", required=True,
+        help="arquivo JSON {'SIMBOLO/TIMEFRAME': HoldoutSession} com "
+             "as 7 sessões mintadas por mint_holdout_session (sem "
+             "elas, o script recusa-se a rodar)")
+    args = parser.parse_args(argv)
+    sessoes = carregar_sessoes(args.sessoes)
     results = []
     for symbol, source, tf, train, test, ppy, prov in ASSETS:
+        chave = (symbol, tf)
+        if chave not in sessoes:
+            raise ValueError(
+                f"sessão faltando para {symbol}/{tf} no arquivo "
+                "--sessoes (H1/P-38: uma sessão por série)")
         print(f"\n===== {symbol} {tf} — fonte {source}, proventos {prov} =====",
               flush=True)
-        res = evaluate_one(symbol, source, tf, train, test, ppy, prov)
+        res = evaluate_one(symbol, source, tf, train, test, ppy, prov,
+                           sessoes[chave])
         print(f"  warm-up 250: comprovado "
               f"{res['warmup_proof']['ok']} "
               f"(erro máx {res['warmup_proof']['max_error']:.2e}, tol 1e-6) | "
@@ -289,17 +333,21 @@ def main():
         results.append(res)
         for name, strat in res["strategies"].items():
             _print_strategy(symbol, tf, name, strat)
-    # Holm-Bonferroni (secundário) sobre os 14 valores-p brutos.
+    # Holm-Bonferroni (secundário) sobre os 2m=28 valores-p brutos da
+    # janela: 14 binomiais + 14 R1 (F-R1-3). Nenhum decide nada.
     raw_ps = []
     for res in results:
         for name in ("TrendRSI", "MACD"):
             raw_ps.append(res["strategies"][name]["pvalue_raw"])
+            r1 = res["strategies"][name]["r1"]
+            raw_ps.append(r1["pvalue"] if r1 else None)
     holm_ps = holm_adjust([p if p is not None else 1.0 for p in raw_ps])
     i = 0
     for res in results:
         for name in ("TrendRSI", "MACD"):
-            res["strategies"][name]["pvalue_holm"] = holm_ps[i]
-            i += 1
+            res["strategies"][name]["pvalue_holm_binomial"] = holm_ps[i]
+            res["strategies"][name]["pvalue_holm_r1"] = holm_ps[i + 1]
+            i += 2
     out_dir = Path("storage/reports")
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"reevaluation_lab_4y_{date.today().isoformat()}.json"
@@ -307,7 +355,7 @@ def main():
                         encoding="utf-8")
     print(f"\nResultado salvo em {out_path}")
     print(f"IC da taxa de acerto com nível corrigido: "
-          f"{bonferroni_confidence(FAMILY_SIZE):.6f} (1 - 0,05/{FAMILY_SIZE})")
+          f"{_nivel_ic_sensibilidade():.6f} (1 - 0,05/{FAMILY_FACTOR})")
     print("Holdout: FECHADO — não avaliado neste passo.")
 
 

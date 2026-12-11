@@ -1,12 +1,30 @@
-# ORION — Fase 1: somente o mínimo para estrutura e testes.
-# Nada de indicadores, estratégias ou dashboard nesta etapa.
-pandas>=2.0
-numpy>=1.26
-requests>=2.31
+# ORION — dependências pinadas (DEP/I-47, Wave 2a, 10/12/2026).
+# Todas as dependências ativas têm pin exato (==): instalação nova
+# reproduz o ambiente registrado, sem majors diferentes.
+#
+# Versões (NOVO-3): as versões reais são as do Python instalado no
+# ambiente (sistema): numpy==1.26.4 / pandas==2.1.4. O `.venv` foi
+# sincronizado com estes pins (I-72, Wave 3/4): os testes rodam nos
+# DOIS intérpretes (`python3` do sistema e `.venv/bin/python`) com
+# as mesmas versões — os dourados I-49 passam nos dois. requests==2.31.0
+# é a versão do mesmo ambiente. streamlit/plotly seguem os do .venv
+# do painel.
+# Nada além do necessário: sem pytest (testes usam unittest stdlib),
+# sem yfinance/ta (não instalados, não usados).
+pandas==2.1.4
+numpy==1.26.4
+requests==2.31.0
 
 # Dashboard (Central de Controle Visual) — versões fixas instaladas:
 streamlit==1.68.0
 plotly==7.2.0
+# pyarrow é dependência transitiva do streamlit (exige >=12,<27,!=25.0.0),
+# mas a resolução solta traz a 26.x, que exige NumPy>=2 em runtime e quebra
+# st.dataframe/st.table com o numpy==1.26.4 pinado (testes dourados).
+# 25.0.1 é a versão mais nova compatível com numpy 1.26.4 E com o streamlit
+# 1.68.0 (verificado empiricamente na Fase 6 frente 3: 26.0.0/26.0.1 levantam
+# ImportError; 25.0.1 importa e renderiza as páginas clássicas).
+pyarrow==25.0.1
 # Futuro — NÃO instalar agora (etapas próprias):
 # yfinance>=0.2
 # ta>=0.11

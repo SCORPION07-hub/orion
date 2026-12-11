@@ -6,8 +6,9 @@ Coletar -> Contextualizar -> Analisar -> Simular -> Avaliar ->
 Registrar -> Aprender -> Validar -> Propor melhorias.
 
 Uma rodada recebe uma lista de "trabalhos" (jobs), cada um com a
-série já preparada (segmento de desenvolvimento ou validação), a
-hipótese pré-registrada e a estratégia — e executa, em ordem:
+série já preparada (segmento de desenvolvimento, validação ou
+forward), a hipótese pré-registrada e a estratégia — e executa, em
+ordem:
 contextos, experimentos (laboratório), aprendizados (motor),
 propostas (evolução), recomendações (seletor), snapshots e
 relatório (monitor).
@@ -17,6 +18,32 @@ Regras:
   antes de qualquer trabalho (o laboratório também recusa).
 - Tudo é simulação (origin="simulada" nos trades); nenhuma
   operação real, nenhuma ordem.
+- Governança (G1/D-X7, Wave 2b): a rodada AUTORIZA cada hipótese
+  que executa (``authorize``, escopo ``experimento``,
+  ``action_id="experimento:<hypothesis_id>"``) antes de chamar
+  ``run_experiment``/``learn()`` — sem atalho, sem aprovação
+  genérica. A autorização é registrada pela própria rodada sob a
+  decisão D-X7 (``docs/DECISOES_FASE3_EXECUCAO.md``), decidida pelo
+  coordenador sob a autorização geral do Kauã de 10/12/2026 (19:09)
+  — ``decided_by`` registra a D-X7, nunca o Kauã como decisor direto
+  de cada execução; o gate do laboratório continua imposto (sem
+  aprovação vinculada, nada é gravado).
+- Walk-forward (E2/D-X6, Wave 2b): o job pode declarar
+  ``wf_override_synthetic=True`` para tamanhos fora do par
+  congelado — override EXPLÍCITO, repassado ao laboratório e
+  registrado no descritor e no result_summary do experimento.
+  Sem ele, o laboratório recusa tamanhos não-congelados.
+- Pré-voo E11/B3 (Wave 3/4, leftover): antes de qualquer escrita,
+  a rodada valida o conjunto de avaliações armazenado dos pares
+  que recomendaria (N único E ``family_m`` único, via o validador
+  E11 existente); em inconsistência, recusa o ciclo inteiro
+  fail-closed, sem escrever nada — sem ele, o ciclo abortaria no
+  passo 5 (recommend) depois de já ter escrito experimentos,
+  aprendizados e propostas.
+- Segmento ``forward`` (B4/D-X27, Wave 3/4): aceito ao lado de
+  desenvolvimento/validação (vocabulário P-08; o laboratório já
+  o aceitava). Só a aceitação do valor — nenhuma coleta forward
+  existe e nenhuma execução no banco real ocorre aqui.
 - Reexecução da mesma rodada não duplica experimentos
   (identidade determinística do laboratório); contextos,
   aprendizados e hipóteses também são deduplicados pelos
@@ -30,6 +57,7 @@ Regras:
 import json
 from datetime import datetime, timezone
 
+from core.governance import authorize
 from learning import context as ctx_mod
 from learning import engine as engine_mod
 from learning import evolution as evolution_mod
@@ -39,7 +67,39 @@ from learning import selector as selector_mod
 
 __all__ = ["run_cycle"]
 
-_ALLOWED_SEGMENTS = ("desenvolvimento", "validacao")
+_ALLOWED_SEGMENTS = ("desenvolvimento", "validacao", "forward")
+
+
+def _pre_voo_e11(memory, jobs):
+    """Pré-voo E11/B3: valida o conjunto de avaliações ARMAZENADO
+    dos pares que o ciclo recomendaria, ANTES de qualquer escrita.
+
+    O ``recommend`` do passo 5 decide sobre as avaliações mais
+    recentes de cada (símbolo, timeframe); se o conjunto
+    armazenado já é inconsistente (N do R1 ou ``family_m`` mistos
+    — ex.: BTC 1h com V2 m=1 e demais m=14, fato histórico), o
+    ciclo abortaria DEPOIS de já ter escrito experimentos,
+    aprendizados e propostas (B3, reproduzido em
+    ``docs/FASE3_I33_PRE_REGISTRO.md`` §4). O pré-voo recusa
+    fail-closed antes de escrever qualquer coisa. Pares sem
+    avaliação armazenada não têm conjunto a validar e passam (o
+    primeiro ciclo não é vetado). O validador é o mesmo do gate
+    E11 (``validate_evaluation_set``); nada aqui muda critério —
+    só o momento da recusa.
+    """
+    pares = sorted({(job["symbol"], job["timeframe"]) for job in jobs})
+    for symbol, timeframe in pares:
+        conjunto = list(selector_mod._latest_evaluations(
+            memory, symbol, timeframe).values())
+        if not conjunto:
+            continue
+        try:
+            lab_mod.validate_evaluation_set(conjunto)
+        except ValueError as exc:
+            raise ValueError(
+                "pré-voo E11 (B3): conjunto de avaliações "
+                f"inconsistente para {symbol} {timeframe}: {exc} — "
+                "ciclo recusado antes de qualquer escrita") from exc
 
 
 def _now() -> datetime:
@@ -56,12 +116,22 @@ def run_cycle(memory, jobs, lab_config=None, as_of=None,
     - signal_fn: função que recebe o DataFrame com indicadores e
       devolve a coluna de sinais;
     - strategy_name, strategy_version, symbol, timeframe, source;
-    - segment: "desenvolvimento" ou "validacao" ("holdout" é
-      recusado antes de qualquer trabalho);
+    - segment: "desenvolvimento", "validacao" ou "forward"
+      ("holdout" é recusado antes de qualquer trabalho);
     - train, test: tamanhos do walk-forward;
+    - wf_override_synthetic: bool (padrão False) — override
+      EXPLÍCITO de job sintético para tamanhos fora do par
+      congelado do timeframe (E2/D-X6);
     - family_m: int | None (família declarada antes);
     - r1_seed_offset: int (padrão 0);
     - data_manifest: dict | None (manifesto dos dados usados).
+
+    Governança (D-X7): antes de cada experimento, a rodada
+    autoriza a hipótese do job (escopo ``experimento``,
+    ``action_id="experimento:<hypothesis_id>"``); o aprendizado
+    (``learn()``) usa a hipótese do primeiro job como hipótese
+    declarada da rodada — sem jobs, ``learn()`` recusa (sem
+    vínculo a verificar), como antes.
 
     Devolve o resumo da rodada: experimentos (com flag
     ``ja_existia`` nas reexecuções), aprendizados, hipóteses do
@@ -76,6 +146,13 @@ def run_cycle(memory, jobs, lab_config=None, as_of=None,
             raise ValueError(
                 "holdout recusado — a simulação contínua não avalia "
                 f"o segmento {job.get('segment')!r} nesta fase")
+
+    # B3 (pré-voo E11): recusar o ciclo INTEIRO antes de qualquer
+    # escrita quando o conjunto armazenado de um par já é
+    # inconsistente — sem ele, o ciclo abortaria no passo 5
+    # (recommend) depois de já ter escrito experimentos,
+    # aprendizados e propostas. Ver `_pre_voo_e11`.
+    _pre_voo_e11(memory, jobs)
 
     resumo = {"started_at": now.isoformat(), "experimentos": [],
               "aprendizados": 0, "hipoteses_motor": 0,
@@ -117,13 +194,31 @@ def run_cycle(memory, jobs, lab_config=None, as_of=None,
             family_m=job.get("family_m"),
             git_commit=config_base.git_commit)
         try:
+            # D-X7: autorizar a hipótese que este job executa,
+            # antes de qualquer cálculo ou escrita do laboratório.
+            # A aprovação é vinculada à ação exata — genérica
+            # não autoriza (o gate continua imposto em
+            # run_experiment). Proveniência (Wave 2c, item 1): a
+            # decisão é do COORDENADOR sob a D-X7 (autorização
+            # geral do Kauã de 10/12/2026, 19:09) — ``decided_by``
+            # registra a D-X7, nunca o Kauã como decisor direto de
+            # cada execução.
+            authorize(
+                memory, "experimento", "simulacao",
+                "coordenador (D-X7)",
+                evidence_refs=(
+                    "docs/DECISOES_FASE3_EXECUCAO.md (D-X7)",),
+                action_id=("experimento:"
+                           f"{job['hypothesis'].hypothesis_id}"))
             res = lab_mod.run_experiment(
                 memory, job["hypothesis"], df, job["signal_fn"],
                 job["strategy_name"], job["strategy_version"],
                 symbol, timeframe, job["segment"], config=config,
                 data_manifest=job.get("data_manifest"),
                 contexts=ctx_map,
-                r1_seed_offset=job.get("r1_seed_offset", 0))
+                r1_seed_offset=job.get("r1_seed_offset", 0),
+                wf_override_synthetic=bool(
+                    job.get("wf_override_synthetic", False)))
             res = dict(res)
             res["ja_existia"] = False
         except lab_mod.DuplicateExperimentError:
@@ -136,7 +231,15 @@ def run_cycle(memory, jobs, lab_config=None, as_of=None,
         resumo["experimentos"].append(res)
 
     # 3. Aprender (motor) e 4. Propor evolução (Nível 2).
-    resumo["aprendizados"] = len(engine_mod.learn(memory, as_of=now))
+    # D-X7: learn() exige a hipótese declarada da rodada — a do
+    # primeiro job (a agregação cobre as combinações avaliadas;
+    # a autorização é a da rodada). Sem jobs, hypothesis_id é
+    # None e learn() recusa fail-closed, como antes.
+    learn_hypothesis_id = (jobs[0]["hypothesis"].hypothesis_id
+                           if jobs else None)
+    resumo["aprendizados"] = len(engine_mod.learn(
+        memory, as_of=now, hypothesis_id=learn_hypothesis_id,
+        requested_by="simulacao"))
     resumo["hipoteses_motor"] = len(
         engine_mod.propose_hypotheses(memory, as_of=now))
     resumo["propostas_evolucao"] = len(
@@ -211,4 +314,7 @@ def _resultado_existente(memory, hypothesis_id: str) -> dict:
         "bootstrap_ci_high": bootstrap["ci_high"] if bootstrap else None,
         "wf_windows": summary.get("wf_windows"),
         "wf_windows_pf_gt_1": summary.get("wf_windows_pf_gt_1"),
+        "wf_override_synthetic": summary.get(
+            "wf_override_synthetic"),
+        "manifest_sha256": summary.get("manifest_sha256"),
     }

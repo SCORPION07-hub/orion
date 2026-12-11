@@ -1,0 +1,1155 @@
+registrada: trend_rsi v1.0.0 -> REPROVADA (state_id=1)
+registrada: macd v1.0.0 -> EM INVESTIGACAO (state_id=2)
+registrada: trend_rsi_breakout v2.0.0 -> REPROVADA (state_id=3)
+integridade: ok (12 linhas verificadas)
+já registrada: trend_rsi v1.0.0 — pulando
+já registrada: macd v1.0.0 — pulando
+já registrada: trend_rsi_breakout v2.0.0 — pulando
+integridade: ok (12 linhas verificadas)
+registrada: trend_rsi v1.0.0 -> REPROVADA (state_id=1)
+registrada: macd v1.0.0 -> EM INVESTIGACAO (state_id=2)
+registrada: trend_rsi_breakout v2.0.0 -> REPROVADA (state_id=3)
+integridade: ok (12 linhas verificadas)
+sessão mintada: 328c5af1-1dbb-409b-a0e4-e532dd70d727 (trend_rsi:BTC:1h, fonte coinbase) -> /tmp/tmp6tde6es1/sessao.json
+sessão NÃO VINCULADA: carregue a série com carregar_serie_guardada_com_vinculo para vincular.
+warm-up 250: comprovado True (erro máx 1.07e-08, tol 1e-6)
+desenvolvimento 2022-12-31 a 2024-12-31 (17544 linhas)
+holdout: FECHADO — não avaliado neste passo
+
+TrendRSI v1 (linha de base) — veredito: DESCARTAR — PF < 1 e retorno médio negativo
+  desenvolvimento (559 trades): retorno -0.9990 | PF 0.00 | expectância -0.0123 | DD 0.9991 | Calmar -0.97 | vs B&H diluído -0.0042 | tempo investido 0.52 | valor-p binomial 1.0000 -> corrigido ×30 1.0000 (complementar)
+  R1: expectância observada -0.0123 | valor-p bruto 1.0000 -> corrigido 1.0000 (×30, m=15, decisivo) | m=1 1.0000 (1000 simulações)
+  bootstrap: expectância -0.0123 | IC 90% [-0.0133, -0.0115] | 24 meses
+  RESUMO WF: 6 janelas, 414 trades no teste, retorno médio -0.5356, mediana -0.5268, lucrativas 0/6, Sharpe médio -31.49, acerto agregado 0.00, PF agregado 0.00
+
+TrendRSI-Breakout V2 — veredito: DESCARTAR — 0 trades no teste
+  desenvolvimento (0 trades): retorno 0.0000 | PF None | expectância None | DD 0.0000 | Calmar None | vs B&H diluído 0.0000 | tempo investido 0.00 | valor-p binomial None -> corrigido ×30 None (complementar)
+  R1: sem trades no desenvolvimento — não executado
+  bootstrap: sem trades no desenvolvimento — não executado
+  RESUMO WF: 6 janelas, 0 trades no teste, retorno médio 0.0000, mediana 0.0000, lucrativas 0/6, Sharpe médio None, acerto agregado None, PF agregado None
+
+===== Critérios de aprovação (§5 da proposta) =====
+  [FALHOU] 1. expectância líquida positiva no desenvolvimento: None
+  [FALHOU] 2. WF: ≥ 20 trades no teste, PF > 1,2, retorno médio > 0, maioria das janelas lucrativas: 0 trades, PF None, média 0.0000, 0/6 janelas
+  [FALHOU] 3. bootstrap IC 90% com limite inferior > 0: sem trades
+  [FALHOU] 4. R1 valor-p corrigido (×30, m=15) < 0,05: sem trades
+  [INFO] 5. valores-p binomiais corrigidos (×30, m=15): None (BIN-1: métrica complementar, não-decisória)
+  [FALHOU] 6. Calmar positivo: None
+  [FALHOU] 7. superação do v1 (retorno líquido e PF maiores): V2 retorno 0.0000 PF None vs v1 retorno -0.9990 PF 0.00
+
+Veredito da EXP-2: DESCARTADA (veredito do walk-forward: DESCARTAR — 0 trades no teste)
+
+Resultado salvo em storage/reports/exp2_2026-12-11.json
+Holdout: FECHADO — não avaliado neste passo.
+.....................................F.../usr/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=6034) is multi-threaded, use of fork() may lead to deadlocks in the child.
+  self.pid = os.fork()
+..........F................................................................................................................F..........F..................../usr/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=6034) is multi-threaded, use of fork() may lead to deadlocks in the child.
+  self.pid = os.fork()
+....F..F..............F............F....................................................EE.................EEE......EEEEEEE.......E..E..E.EE.E......................EEEE....EE.E........E..E..........E.E........E.................................................................................................................................................................................................................................................................................................................................................................................................E.EEEEE....E....EEEE.E.E.EEEEFEEE....E......EEE...............................EEEEEE..EEE.......................usage: python -m unittest [-h] --sessoes SESSOES
+python -m unittest: error: the following arguments are required: --sessoes
+.usage: python -m unittest [-h] --sessao SESSAO
+python -m unittest: error: the following arguments are required: --sessao
+.........................mintagem recusada: ApprovalRecord não encontrado: inexistente
+.................................E.......................E.......................................................................................................
+======================================================================
+ERROR: test_evaluate_one_uses_full_history (test_exp0_audit.TestEvaluateOne.test_evaluate_one_uses_full_history)
+evaluate_one = pipeline manual no histórico completo.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_audit.py", line 82, in test_evaluate_one_uses_full_history
+    res = evaluate_one(symbol, source, tf, train, test, ppy, prov)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/scripts/reevaluate.py", line 81, in evaluate_one
+    ev = evaluate_strategy(d2, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 554, in evaluate_strategy
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 88, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: warm_up explícito exigido (D-X20): o backtest não assume warm_up=0 — passe warm_up (ex.: 250 no modo lab, 0 só com decisão explícita)
+
+======================================================================
+ERROR: test_snapshot_records_versions (test_exp0_audit.TestEvaluateOne.test_snapshot_records_versions)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_audit.py", line 105, in test_snapshot_records_versions
+    res = evaluate_one(symbol, source, tf, train, test, ppy, prov)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/scripts/reevaluate.py", line 81, in evaluate_one
+    ev = evaluate_strategy(d2, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 554, in evaluate_strategy
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 88, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: warm_up explícito exigido (D-X20): o backtest não assume warm_up=0 — passe warm_up (ex.: 250 no modo lab, 0 só com decisão explícita)
+
+======================================================================
+ERROR: test_final_liquidation_by_hand (test_exp0_g0.TestG0CostsManual.test_final_liquidation_by_hand)
+G0 custos: liquidação final também paga taxa e slippage.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_g0.py", line 155, in test_final_liquidation_by_hand
+    res = run_backtest(df, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 88, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: warm_up explícito exigido (D-X20): o backtest não assume warm_up=0 — passe warm_up (ex.: 250 no modo lab, 0 só com decisão explícita)
+
+======================================================================
+ERROR: test_roundtrip_by_hand (test_exp0_g0.TestG0CostsManual.test_roundtrip_by_hand)
+G0 custos: conferência manual de uma operação (entrada+saída).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_g0.py", line 127, in test_roundtrip_by_hand
+    res = run_backtest(df, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 88, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: warm_up explícito exigido (D-X20): o backtest não assume warm_up=0 — passe warm_up (ex.: 250 no modo lab, 0 só com decisão explícita)
+
+======================================================================
+ERROR: test_zero_costs_net_equals_gross (test_exp0_g0.TestG0CostsManual.test_zero_costs_net_equals_gross)
+G0 custos: sem custos, líquido é igual ao bruto.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_g0.py", line 170, in test_zero_costs_net_equals_gross
+    res = run_backtest(df, 10000.0, fee_pct=0.0, slippage_bps=0.0)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 88, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: warm_up explícito exigido (D-X20): o backtest não assume warm_up=0 — passe warm_up (ex.: 250 no modo lab, 0 só com decisão explícita)
+
+======================================================================
+ERROR: test_flat_at_end_mtm_equals_final (test_exp0_g0.TestG0Position.test_flat_at_end_mtm_equals_final)
+G0 posição: sem posição aberta, MTM = capital final.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_g0.py", line 271, in test_flat_at_end_mtm_equals_final
+    res = run_backtest(
+          ^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 88, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: warm_up explícito exigido (D-X20): o backtest não assume warm_up=0 — passe warm_up (ex.: 250 no modo lab, 0 só com decisão explícita)
+
+======================================================================
+ERROR: test_no_entry_on_signal_candle (test_exp0_g0.TestG0Position.test_no_entry_on_signal_candle)
+G0 posição: sinal no último candle não executa (sem próximo close).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_g0.py", line 239, in test_no_entry_on_signal_candle
+    res = run_backtest(
+          ^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_no_overlap (test_exp0_g0.TestG0Position.test_no_overlap)
+G0 posição: BUY com posição aberta é ignorado (sem sobreposição).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_g0.py", line 231, in test_no_overlap
+    res = run_backtest(
+          ^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_open_position_marked_to_market (test_exp0_g0.TestG0Position.test_open_position_marked_to_market)
+G0 posição: posição aberta no fim é marcada a mercado.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_g0.py", line 252, in test_open_position_marked_to_market
+    res = run_backtest(
+          ^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 88, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: warm_up explícito exigido (D-X20): o backtest não assume warm_up=0 — passe warm_up (ex.: 250 no modo lab, 0 só com decisão explícita)
+
+======================================================================
+ERROR: test_trade_book_matches_equity (test_exp0_g0.TestG0Reconciliation.test_trade_book_matches_equity)
+G0: livro de operações e curva de capital coincidem (1e-9).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_g0.py", line 100, in test_trade_book_matches_equity
+    res = run_backtest(df, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 88, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: warm_up explícito exigido (D-X20): o backtest não assume warm_up=0 — passe warm_up (ex.: 250 no modo lab, 0 só com decisão explícita)
+
+======================================================================
+ERROR: test_backtest_twice_identical (test_exp0_g0.TestG0Reproducibility.test_backtest_twice_identical)
+G0: mesma entrada e configuração -> resultados idênticos.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_g0.py", line 82, in test_backtest_twice_identical
+    a = run_backtest(df, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 88, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: warm_up explícito exigido (D-X20): o backtest não assume warm_up=0 — passe warm_up (ex.: 250 no modo lab, 0 só com decisão explícita)
+
+======================================================================
+ERROR: test_walkforward_twice_identical (test_exp0_g0.TestG0Reproducibility.test_walkforward_twice_identical)
+G0: walk-forward reproduzível (sem aleatoriedade).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_g0.py", line 89, in test_walkforward_twice_identical
+    a = walk_forward(df, train_size=80, test_size=40,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/walkforward.py", line 141, in walk_forward
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 88, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: warm_up explícito exigido (D-X20): o backtest não assume warm_up=0 — passe warm_up (ex.: 250 no modo lab, 0 só com decisão explícita)
+
+======================================================================
+ERROR: test_warmup_excluded_from_evaluation (test_exp0_g0.TestG0Warmup.test_warmup_excluded_from_evaluation)
+G0 warm-up: candles de aquecimento não são pontuados.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_g0.py", line 345, in test_warmup_excluded_from_evaluation
+    res = run_backtest(df, 10000.0, warm_up=35)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_evaluate_strategy_at_min_runs (test_exp0_lab.TestLabMinWarmUp.test_evaluate_strategy_at_min_runs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_lab.py", line 75, in test_evaluate_strategy_at_min_runs
+    res = evaluate_strategy(df, 10000.0, warm_up=200,
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 554, in evaluate_strategy
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_run_backtest_at_min_runs (test_exp0_lab.TestLabMinWarmUp.test_run_backtest_at_min_runs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_lab.py", line 57, in test_run_backtest_at_min_runs
+    res = run_backtest(df, 10000.0, warm_up=200,
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_run_backtest_no_min_legacy_preserved (test_exp0_lab.TestLabMinWarmUp.test_run_backtest_no_min_legacy_preserved)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_lab.py", line 64, in test_run_backtest_no_min_legacy_preserved
+    res = run_backtest(df, 10000.0, warm_up=0)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_walk_forward_at_min_runs (test_exp0_lab.TestLabMinWarmUp.test_walk_forward_at_min_runs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_lab.py", line 87, in test_walk_forward_at_min_runs
+    res = walk_forward(df, train_size=100, test_size=50, warm_up=200,
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/walkforward.py", line 141, in walk_forward
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_reproduces_snapshot_within_tolerance (test_exp0_legacy.TestLegacy.test_reproduces_snapshot_within_tolerance)
+G0 legacy: resultados antigos reproduzidos na tolerância.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_legacy.py", line 20, in test_reproduces_snapshot_within_tolerance
+    results = legacy_check.compare_all()
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/scripts/legacy_check.py", line 63, in compare_all
+    current = evaluate_one(symbol, source, tf, train, test, ppy, prov)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/scripts/reevaluate.py", line 81, in evaluate_one
+    ev = evaluate_strategy(d2, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 554, in evaluate_strategy
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 88, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: warm_up explícito exigido (D-X20): o backtest não assume warm_up=0 — passe warm_up (ex.: 250 no modo lab, 0 só com decisão explícita)
+
+======================================================================
+ERROR: test_split_applies_to_evaluated_rows (test_exp0_warmup.TestWarmupExclusionEvaluate.test_split_applies_to_evaluated_rows)
+70/30 calculado sobre as linhas avaliadas, após o warm-up.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_warmup.py", line 46, in test_split_applies_to_evaluated_rows
+    res = evaluate_strategy(df, 10000.0, split=0.7, warm_up=35)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 554, in evaluate_strategy
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_warmup_signals_do_not_trade_in_evaluate (test_exp0_warmup.TestWarmupExclusionEvaluate.test_warmup_signals_do_not_trade_in_evaluate)
+Sinais do warm-up não geram trades na avaliação 70/30.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_warmup.py", line 56, in test_warmup_signals_do_not_trade_in_evaluate
+    res = evaluate_strategy(out, 10000.0, split=0.7, warm_up=35)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 554, in evaluate_strategy
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_warmup_zero_matches_old_behavior (test_exp0_warmup.TestWarmupExclusionEvaluate.test_warmup_zero_matches_old_behavior)
+warm_up=0 reproduz o comportamento antigo (legacy).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_warmup.py", line 62, in test_warmup_zero_matches_old_behavior
+    a = evaluate_strategy(df, 10000.0, split=0.7, warm_up=0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 554, in evaluate_strategy
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_windows_start_after_warmup (test_exp0_warmup.TestWarmupExclusionWalkForward.test_windows_start_after_warmup)
+Janelas começam após o warm-up; 2 janelas em 165 avaliadas.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp0_warmup.py", line 71, in test_windows_start_after_warmup
+    res = walk_forward(df, train_size=80, test_size=40, warm_up=35)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/walkforward.py", line 141, in walk_forward
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_always_invested_equals_integral (test_exp1_methodology.TestDilutedBuyAndHold.test_always_invested_equals_integral)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp1_methodology.py", line 84, in test_always_invested_equals_integral
+    res = run_backtest(df, 10000.0)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_diluted_matches_invested_rows (test_exp1_methodology.TestDilutedBuyAndHold.test_diluted_matches_invested_rows)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp1_methodology.py", line 93, in test_diluted_matches_invested_rows
+    res = run_backtest(df, 10000.0)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_never_invested_is_zero (test_exp1_methodology.TestDilutedBuyAndHold.test_never_invested_is_zero)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp1_methodology.py", line 105, in test_never_invested_is_zero
+    res = run_backtest(df, 10000.0)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_dev_change_outside_warmup_does_not_affect_holdout (test_exp1_methodology.TestHoldout.test_dev_change_outside_warmup_does_not_affect_holdout)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp1_methodology.py", line 191, in test_dev_change_outside_warmup_does_not_affect_holdout
+    res_a = run_backtest(sig, 10000.0, warm_up=200)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_warmup_rows_not_evaluated (test_exp1_methodology.TestHoldout.test_warmup_rows_not_evaluated)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp1_methodology.py", line 207, in test_warmup_rows_not_evaluated
+    res = run_backtest(sig, 10000.0, warm_up=200)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_lab_matches_legacy_on_synthetic (test_exp1_methodology.TestWalkForwardLab.test_lab_matches_legacy_on_synthetic)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp1_methodology.py", line 255, in test_lab_matches_legacy_on_synthetic
+    lab = walk_forward_lab(df, trend_rsi_signals, train_size=100,
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/walkforward.py", line 232, in walk_forward_lab
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o walk-forward lab não assume custo zero — passe fee_pct (ex.: 0.001)
+
+======================================================================
+ERROR: test_runs_and_evaluates_only_test (test_exp1_methodology.TestWalkForwardLab.test_runs_and_evaluates_only_test)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp1_methodology.py", line 238, in test_runs_and_evaluates_only_test
+    res = walk_forward_lab(df, trend_rsi_signals, train_size=100,
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/walkforward.py", line 232, in walk_forward_lab
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o walk-forward lab não assume custo zero — passe fee_pct (ex.: 0.001)
+
+======================================================================
+ERROR: test_backtest_result_unchanged_by_hardening (test_exp2_breakout.TestBreakoutVolumeZero.test_backtest_result_unchanged_by_hardening)
+Prova diferencial: sinais antigos (SELL sem checar
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_exp2_breakout.py", line 168, in test_backtest_result_unchanged_by_hardening
+    res_novo = run_backtest(df_novo)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_buy_low_sell_high_profit (test_strategies_backtest.TestBacktest.test_buy_low_sell_high_profit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 29, in test_buy_low_sell_high_profit
+    r = run_backtest(df, 10000.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_equity_matches_final_capital (test_strategies_backtest.TestBacktest.test_equity_matches_final_capital)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 122, in test_equity_matches_final_capital
+    r = run_backtest(df, 10000.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_evaluate_passes_costs (test_strategies_backtest.TestBacktest.test_evaluate_passes_costs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 195, in test_evaluate_passes_costs
+    ev = evaluate_strategy(df, 10000.0, split=0.7,
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 554, in evaluate_strategy
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 88, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: warm_up explícito exigido (D-X20): o backtest não assume warm_up=0 — passe warm_up (ex.: 250 no modo lab, 0 só com decisão explícita)
+
+======================================================================
+ERROR: test_evaluate_split (test_strategies_backtest.TestBacktest.test_evaluate_split)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 215, in test_evaluate_split
+    ev = evaluate_strategy(df, 10000.0, split=0.7)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 554, in evaluate_strategy
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_fee_and_slippage_combined (test_strategies_backtest.TestBacktest.test_fee_and_slippage_combined)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 152, in test_fee_and_slippage_combined
+    r = run_backtest(df, 10000.0, fee_pct=0.01, slippage_bps=100)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 88, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: warm_up explícito exigido (D-X20): o backtest não assume warm_up=0 — passe warm_up (ex.: 250 no modo lab, 0 só com decisão explícita)
+
+======================================================================
+ERROR: test_fee_applied_both_sides (test_strategies_backtest.TestBacktest.test_fee_applied_both_sides)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 131, in test_fee_applied_both_sides
+    r = run_backtest(df, 10000.0, fee_pct=0.01)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 84, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: slippage_bps explícito exigido (D-X20): o backtest não assume slippage zero — passe slippage_bps (ex.: 5)
+
+======================================================================
+ERROR: test_liquidation_pays_costs (test_strategies_backtest.TestBacktest.test_liquidation_pays_costs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 170, in test_liquidation_pays_costs
+    r = run_backtest(df, 10000.0, fee_pct=0.01)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 84, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: slippage_bps explícito exigido (D-X20): o backtest não assume slippage zero — passe slippage_bps (ex.: 5)
+
+======================================================================
+ERROR: test_net_win_uses_costs (test_strategies_backtest.TestBacktest.test_net_win_uses_costs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 178, in test_net_win_uses_costs
+    r = run_backtest(df, 10000.0, fee_pct=0.01)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 84, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: slippage_bps explícito exigido (D-X20): o backtest não assume slippage zero — passe slippage_bps (ex.: 5)
+
+======================================================================
+ERROR: test_no_lookahead_executes_next_close (test_strategies_backtest.TestBacktest.test_no_lookahead_executes_next_close)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 207, in test_no_lookahead_executes_next_close
+    r = run_backtest(df, 1000.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_no_trades_keeps_capital (test_strategies_backtest.TestBacktest.test_no_trades_keeps_capital)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 37, in test_no_trades_keeps_capital
+    r = run_backtest(df, 10000.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_slippage_worsens_execution (test_strategies_backtest.TestBacktest.test_slippage_worsens_execution)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 142, in test_slippage_worsens_execution
+    r = run_backtest(df, 10000.0, slippage_bps=100)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_string_signals_work (test_strategies_backtest.TestBacktest.test_string_signals_work)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 65, in test_string_signals_work
+    r = run_backtest(df, 10000.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_zero_costs_gross_equals_net (test_strategies_backtest.TestBacktest.test_zero_costs_gross_equals_net)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 162, in test_zero_costs_gross_equals_net
+    r = run_backtest(df, 10000.0)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_evaluate_strategy_passes_manifest_through (test_strategies_backtest.TestBacktestManifestEcho.test_evaluate_strategy_passes_manifest_through)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 330, in test_evaluate_strategy_passes_manifest_through
+    ev = evaluate_strategy(df, 10000.0, data_manifest=manifest)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 554, in evaluate_strategy
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_run_backtest_echoes_data_manifest (test_strategies_backtest.TestBacktestManifestEcho.test_run_backtest_echoes_data_manifest)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 315, in test_run_backtest_echoes_data_manifest
+    res = run_backtest(df, 10000.0, data_manifest=manifest)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_buy_execution_on_zero_volume_row_does_not_open (test_strategies_backtest.TestBacktestZeroVolumeQuarantine.test_buy_execution_on_zero_volume_row_does_not_open)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 254, in test_buy_execution_on_zero_volume_row_does_not_open
+    res = run_backtest(df, 10000.0)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_equity_not_marked_on_zero_volume_row (test_strategies_backtest.TestBacktestZeroVolumeQuarantine.test_equity_not_marked_on_zero_volume_row)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 289, in test_equity_not_marked_on_zero_volume_row
+    res = run_backtest(df, 10000.0)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_no_volume_column_unchanged (test_strategies_backtest.TestBacktestZeroVolumeQuarantine.test_no_volume_column_unchanged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 302, in test_no_volume_column_unchanged
+    res = run_backtest(df, 10000.0)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_sell_execution_on_zero_volume_row_does_not_close (test_strategies_backtest.TestBacktestZeroVolumeQuarantine.test_sell_execution_on_zero_volume_row_does_not_close)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 277, in test_sell_execution_on_zero_volume_row_does_not_close
+    res = run_backtest(df, 10000.0)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_signal_on_zero_volume_row_is_ignored (test_strategies_backtest.TestBacktestZeroVolumeQuarantine.test_signal_on_zero_volume_row_is_ignored)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 267, in test_signal_on_zero_volume_row_is_ignored
+    res = run_backtest(df, 10000.0)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_backtest_result_unchanged_by_hardening (test_strategies_macd.TestMACDVolumeZero.test_backtest_result_unchanged_by_hardening)
+Prova diferencial: sinais antigos (sem checar volume) vs
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_macd.py", line 137, in test_backtest_result_unchanged_by_hardening
+    res_novo = run_backtest(df.assign(signal=novos))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_binomial_rotulado_complementar (test_strategies_metrics.TestBinomialQuarentena.test_binomial_rotulado_complementar)
+O binomial carrega o rótulo canônico e a limitação do
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_metrics.py", line 170, in test_binomial_rotulado_complementar
+    m = compute_metrics(run_backtest(df, 10000.0))
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_compute_metrics_from_backtest (test_strategies_metrics.TestComputeMetrics.test_compute_metrics_from_backtest)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_metrics.py", line 126, in test_compute_metrics_from_backtest
+    result = run_backtest(df, 10000.0)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_compute_metrics_no_trades (test_strategies_metrics.TestComputeMetrics.test_compute_metrics_no_trades)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_metrics.py", line 145, in test_compute_metrics_no_trades
+    m = compute_metrics(run_backtest(df, 10000.0))
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_signal_at_last_train_row_not_in_test (test_strategies_walkforward.TestWalkForwardNoLeakage.test_signal_at_last_train_row_not_in_test)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_walkforward.py", line 128, in test_signal_at_last_train_row_not_in_test
+    wf = walk_forward(df, train_size=40, test_size=10, step=10)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/walkforward.py", line 141, in walk_forward
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_signal_in_test_window_is_used (test_strategies_walkforward.TestWalkForwardNoLeakage.test_signal_in_test_window_is_used)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_walkforward.py", line 139, in test_signal_in_test_window_is_used
+    wf = walk_forward(df, train_size=40, test_size=10, step=10)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/walkforward.py", line 141, in walk_forward
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_costs_pass_through (test_strategies_walkforward.TestWalkForwardResults.test_costs_pass_through)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_walkforward.py", line 170, in test_costs_pass_through
+    wf = walk_forward(df, train_size=40, test_size=10, step=10,
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/walkforward.py", line 141, in walk_forward
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 84, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: slippage_bps explícito exigido (D-X20): o backtest não assume slippage zero — passe slippage_bps (ex.: 5)
+
+======================================================================
+ERROR: test_metrics_per_window (test_strategies_walkforward.TestWalkForwardResults.test_metrics_per_window)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_walkforward.py", line 181, in test_metrics_per_window
+    wf = walk_forward(df, train_size=40, test_size=20, step=20)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/walkforward.py", line 141, in walk_forward
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_reproducible (test_strategies_walkforward.TestWalkForwardResults.test_reproducible)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_walkforward.py", line 149, in test_reproducible
+    a = walk_forward(df, train_size=40, test_size=20, step=20)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/walkforward.py", line 141, in walk_forward
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_summary_keys (test_strategies_walkforward.TestWalkForwardResults.test_summary_keys)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_walkforward.py", line 156, in test_summary_keys
+    wf = walk_forward(df, train_size=40, test_size=20, step=20)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/walkforward.py", line 141, in walk_forward
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_smaller_step_more_windows (test_strategies_walkforward.TestWalkForwardWindows.test_smaller_step_more_windows)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_walkforward.py", line 104, in test_smaller_step_more_windows
+    wf = walk_forward(df, train_size=40, test_size=20, step=10)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/walkforward.py", line 141, in walk_forward
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_step_defaults_to_test_size (test_strategies_walkforward.TestWalkForwardWindows.test_step_defaults_to_test_size)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_walkforward.py", line 98, in test_step_defaults_to_test_size
+    a = walk_forward(df, train_size=40, test_size=20)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/walkforward.py", line 141, in walk_forward
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_window_count_and_bounds (test_strategies_walkforward.TestWalkForwardWindows.test_window_count_and_bounds)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_walkforward.py", line 86, in test_window_count_and_bounds
+    wf = walk_forward(df, train_size=40, test_size=20, step=20)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/walkforward.py", line 141, in walk_forward
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_backtest_golden (test_wave2c_higiene.TestGodGoldenEquivalencia.test_backtest_golden)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_wave2c_higiene.py", line 453, in test_backtest_golden
+    "bt_plain": run_backtest(df, 10000.0),
+                ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 448, in _run
+    _require_explicit_costs_and_warmup(fee_pct, slippage_bps, warm_up)
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 80, in _require_explicit_costs_and_warmup
+    raise ValueError(
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+======================================================================
+ERROR: test_evaluate_one_roda_com_sessao_nao_vinculada (test_wave2c_mint_load_bind_scripts.TestReevaluateLabMintLoadBind.test_evaluate_one_roda_com_sessao_nao_vinculada)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_wave2c_mint_load_bind_scripts.py", line 161, in test_evaluate_one_roda_com_sessao_nao_vinculada
+    res = self.reevaluate.evaluate_one(
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/scripts/reevaluate_lab.py", line 207, in evaluate_one
+    dev_res = run_backtest(dev_seg, 10000.0, fee_pct=FEE,
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 528, in run_backtest
+    return _run(df.reset_index(drop=True), initial_capital, fee_pct,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 449, in _run
+    closes, signals, timestamps = _validate(df, initial_capital)
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/strategies/backtest.py", line 272, in _validate
+    raise ValueError(
+ValueError: Candle incompleto: high menor que open/close
+
+======================================================================
+FAIL: test_restore_after_corruption (test_core_backup.TestRestore.test_restore_after_corruption)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_core_backup.py", line 119, in test_restore_after_corruption
+    self.assertEqual(self.mem.verify_integrity().verdict, "ok")
+AssertionError: 'divergente' != 'ok'
+- divergente
++ ok
+
+
+======================================================================
+FAIL: test_checkpoint_writes_mirror_manifest_and_commit (test_core_checkpoint.TestCheckpointSuccess.test_checkpoint_writes_mirror_manifest_and_commit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_core_checkpoint.py", line 72, in test_checkpoint_writes_mirror_manifest_and_commit
+    self.assertNotIn("publication_commit", entry)
+AssertionError: 'publication_commit' unexpectedly found in {'checkpoint_id': '8df66e21-6c08-4d1c-b794-394b6e58c485', 'created_at': '2026-12-11T03:30:10.673128Z', 'integrity_report_id': 'ae470a48-255a-411e-99a5-725af23535df', 'last_record_hash': '69694ca5ecbd5886362a851b4f69a36547c3ca477dea7d6337eb64355d9dbce0', 'last_row_id': 'ap-1', 'last_seq': 1, 'publication_commit': 'commit-8df66e21', 'rows': 1, 'table': 'approvals'}
+
+======================================================================
+FAIL: test_verify_persists_report (test_core_memory.TestAppendAndChain.test_verify_persists_report)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_core_memory.py", line 175, in test_verify_persists_report
+    self.assertEqual(len(rows), 1)
+AssertionError: 0 != 1
+
+======================================================================
+FAIL: test_next_verification_covers_previous_report (test_core_memory.TestIntegrityAtlas1.test_next_verification_covers_previous_report)
+Observação do Atlas: a linha do relatório é conferida na
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_core_memory.py", line 294, in test_next_verification_covers_previous_report
+    self.assertEqual(report.verdict, "falha")
+AssertionError: 'ok' != 'falha'
+- ok
++ falha
+
+
+======================================================================
+FAIL: test_append_after_restore_chains_correctly (test_core_wave2a_memory.TestAppendTipCache.test_append_after_restore_chains_correctly)
+Cache invalidado no restore: appends pos-restore encadeiam.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_core_wave2a_memory.py", line 359, in test_append_after_restore_chains_correctly
+    self.assertEqual(report.verdict, "ok")
+AssertionError: 'divergente' != 'ok'
+- divergente
++ ok
+
+
+======================================================================
+FAIL: test_backup_restore_round_trip_on_tmp_copies (test_core_wave2a_memory.TestBackupRestoreRoundTrip.test_backup_restore_round_trip_on_tmp_copies)
+I-26: backup via API + restore numa copia /tmp + contagens.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_core_wave2a_memory.py", line 250, in test_backup_restore_round_trip_on_tmp_copies
+    self.assertEqual(mem2.verify_integrity().verdict, "ok")
+AssertionError: 'divergente' != 'ok'
+- divergente
++ ok
+
+
+======================================================================
+FAIL: test_valid_restore_still_works (test_core_wave2a_memory.TestRestoreVerifyBeforeCopy.test_valid_restore_still_works)
+B-10 nao quebra o caminho feliz: restore valido funciona.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_core_wave2a_memory.py", line 128, in test_valid_restore_still_works
+    self.assertEqual(self.mem.verify_integrity().verdict, "ok")
+AssertionError: 'divergente' != 'ok'
+- divergente
++ ok
+
+
+======================================================================
+FAIL: test_token_vai_para_params_quando_presente (test_data_brapi.TestBrapi.test_token_vai_para_params_quando_presente)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/lib/python3.12/unittest/mock.py", line 1390, in patched
+    return func(*newargs, **newkeywargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/orion/tests/test_data_brapi.py", line 100, in test_token_vai_para_params_quando_presente
+    self.assertEqual(params.get("token"), "tok-teste")
+AssertionError: None != 'tok-teste'
+
+======================================================================
+FAIL: test_negative_volume_raises (test_strategies_backtest.TestBacktestZeroVolumeQuarantine.test_negative_volume_raises)
+----------------------------------------------------------------------
+ValueError: fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/hatch/workspace/orion/tests/test_strategies_backtest.py", line 297, in test_negative_volume_raises
+    with self.assertRaisesRegex(ValueError, "volume"):
+AssertionError: "volume" does not match "fee_pct explícito exigido (D-X20): o backtest não assume custo zero — passe fee_pct (ex.: 0.001 = 0,1%/lado)"
+
+----------------------------------------------------------------------
+Ran 1090 tests in 515.271s
+
+FAILED (failures=9, errors=65)

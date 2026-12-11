@@ -13,13 +13,25 @@ Fase 2 (proposta técnica §5, passo 8; §9, 3.6).
 Regras de proposta (proposta técnica §7.2 e §7.3):
 - só aprendizados com confiança ``"media"`` ou ``"alta"`` geram
   proposta; confiança ``"baixa"`` é ignorada;
+- só aprendizados com evidência positiva geram proposta (EVO-1):
+  o filtro usa o MESMO predicado do motor
+  (``learning.engine._has_positive_evidence``) — um aprendizado
+  ``"media"``/``"alta"`` cujo statement diz "sem evidência de
+  vantagem" não gera proposta;
 - a hipótese é uma afirmação falsificável no formato
   ``"Em <escopo>, <efeito> quando <condição>, medido por
   <métrica>"``, com os critérios de aprovação/descarte declarados
   junto (campo ``approval_criteria``);
 - afirmação sobre um regime específico exige ao menos 30 trades
   na célula (estratégia × regime); a aprovação global exige ao
-  menos 30 trades no total;
+  menos 30 trades no total (EVO-2: a checagem usa
+  ``aggregate_by_regime`` do motor, sobre os trades — nunca o
+  número citado no texto do aprendizado);
+- a proposta cita o IC descritivamente (EVO-2, P-33): o IC é
+  registrado no texto da hipótese como informação, NUNCA como
+  critério de aprovação nesta rodada;
+- aprendizados já corrigidos por uma errata (EVO-ERRATA) e os
+  próprios registros de errata nunca geram proposta;
 - a proposta é idempotente: um aprendizado cuja proposta já existe
   (mesmo ``statement`` em ``hypotheses``) não gera duplicata.
 """
@@ -28,11 +40,25 @@ import uuid
 from datetime import datetime, timezone
 
 from core.contracts import HypothesisRecord, HypothesisState, LearningRecord
+from learning.engine import (
+    _combo_bootstrap,
+    _has_positive_evidence,
+    _ic_clause,
+    _is_errata_record,
+    _parse_learning_title,
+    aggregate_by_regime,
+    superseded_learning_ids,
+)
 
 __all__ = ["propose_from_learnings", "describe_proposal"]
 
 # Confianças que geram proposta, em ordem de prioridade.
 _CONFIDENCE_RANK = {"alta": 0, "media": 1}
+
+# EVO-2: amostra mínima verificada nos trades — 30 na célula
+# (escopo de regime) ou 30 no total (escopo global). Mesmo valor
+# da regra dos 30 do motor (proposta técnica §7.2, item 8).
+_MIN_TRADES_CELL = 30
 
 # Critérios de aprovação/descarte declarados em toda proposta
 # (proposta técnica §7.2, itens 1, 3 e 6).
@@ -67,21 +93,20 @@ def _learning_from_row(row: dict) -> LearningRecord:
     )
 
 
-def _extract_scope(learning: LearningRecord) -> tuple[str, bool]:
-    """Extrai o escopo da hipótese a partir do aprendizado.
-
-    Procura um regime no título ou no enunciado do aprendizado
-    (``consolidação`` / ``tendência``); quando nenhum regime é
-    mencionado, o escopo é o conjunto avaliado como um todo.
-
-    Devolve ``(escopo, eh_regime_especifico)``.
+def _scope_text(scope: str) -> tuple[str, bool]:
+    """Texto do escopo da hipótese a partir do escopo verificado
+    do título (EVO-2): o escopo vem do parse do título, não de
+    busca por palavra-chave no texto — o título é dado, o texto
+    é narrativa. Devolve ``(escopo, eh_regime_especifico)``.
     """
-    text = f"{learning.title} {learning.statement}".lower()
-    if "consolida" in text:
-        return "regime de consolidação", True
-    if "tendência" in text or "tendencia" in text:
-        return "regime de tendência", True
-    return _GENERIC_SCOPE, False
+    if scope == "global":
+        return _GENERIC_SCOPE, False
+    labels = {
+        "tendencia": "regime de tendência",
+        "consolidacao": "regime de consolidação",
+        "indefinido": "regime indefinido",
+    }
+    return labels.get(scope, f"regime de {scope}"), True
 
 
 def _build_statement(learning: LearningRecord, scope: str) -> str:
@@ -113,13 +138,33 @@ def propose_from_learnings(memory, as_of=None,
     """Gera propostas de hipóteses a partir dos aprendizados.
 
     Lê ``fetch_all("learnings")``; para cada aprendizado com
-    confiança ``"media"`` ou ``"alta"`` gera UMA proposta
+    confiança ``"media"`` ou ``"alta"`` **e** evidência positiva
+    (``_has_positive_evidence`` do motor — mesmo predicado usado
+    por ``propose_hypotheses``) gera UMA proposta
     (``HypothesisRecord`` com ``origin="motor"`` e
     ``preregistered_at`` em ``as_of`` ou agora, UTC), com evento
     inicial ``HypothesisState`` (``new_state="proposta"``).
-    Aprendizados de confiança ``"baixa"`` são ignorados, e
-    aprendizados cuja proposta já existe (mesmo ``statement`` em
-    ``hypotheses``) não geram duplicata.
+    Aprendizados de confiança ``"baixa"`` são ignorados, assim como
+    aprendizados ``"media"``/``"alta"`` sem evidência positiva
+    (EVO-1: sem eles, 6 aprendizados ``"media"`` "sem evidência"
+    do banco gerariam propostas sem fundamento); aprendizados cuja
+    proposta já existe (mesmo ``statement`` em ``hypotheses``) não
+    geram duplicata.
+
+    EVO-ERRATA: aprendizados já corrigidos por uma errata B5 (o
+    ``learning_id`` aparece como alvo de um ref ``errata_de:`` em
+    outro aprendizado) e os próprios registros de errata são
+    pulados — o original corrigido é fato histórico, não fonte de
+    proposta.
+
+    EVO-2: antes de propor, a amostra é verificada nos trades
+    (``aggregate_by_regime``): escopo de regime exige >= 30 trades
+    na célula; escopo global exige >= 30 trades no total. O
+    título do aprendizado precisa identificar a combinação
+    (formato do ``learn``) — sem ele, não há como verificar a
+    amostra e a proposta NÃO é gerada (fail-closed). O IC da
+    combinação é citado no texto da hipótese como informação
+    descritiva (P-33) — nunca como critério de aprovação.
 
     Todas as gravações acontecem numa única ``memory.transaction()``:
     ou todas as propostas são registradas, ou nenhuma é.
@@ -139,9 +184,19 @@ def propose_from_learnings(memory, as_of=None,
                  for row in memory.fetch_all("learnings")]
     existing_statements = {row["statement"]
                            for row in memory.fetch_all("hypotheses")}
+    superseded = superseded_learning_ids(memory)
 
+    # EVO-1: confiança media/alta NÃO basta — o aprendizado precisa
+    # afirmar evidência positiva, pelo mesmo predicado do motor
+    # (learning/engine.py::_has_positive_evidence). Sem esta checagem,
+    # aprendizados "media" com statement "sem evidência de vantagem"
+    # geravam propostas sem fundamento.
+    # EVO-ERRATA: fora os corrigidos por errata e as próprias erratas.
     candidates = [learning for learning in learnings
-                  if learning.confidence in _CONFIDENCE_RANK]
+                  if learning.confidence in _CONFIDENCE_RANK
+                  and _has_positive_evidence(learning.statement)
+                  and learning.learning_id not in superseded
+                  and not _is_errata_record(learning.evidence_refs)]
     # "alta" antes de "media"; a ordenação é estável, então dentro
     # da mesma confiança vale a ordem de registro (seq).
     candidates.sort(key=lambda l: _CONFIDENCE_RANK[l.confidence])
@@ -151,8 +206,41 @@ def propose_from_learnings(memory, as_of=None,
         if (max_proposals is not None
                 and len(proposals) >= max_proposals):
             break
-        scope, is_regime_specific = _extract_scope(learning)
-        statement = _build_statement(learning, scope)
+        # EVO-2: amostra verificável nos trades. Sem título no
+        # formato do `learn`, não há combinação a verificar —
+        # fail-closed, sem proposta.
+        parsed = _parse_learning_title(learning.title)
+        if parsed is None:
+            continue
+        name, version, symbol, timeframe, scope = parsed
+        aggregate = aggregate_by_regime(memory, name, version,
+                                        symbol, timeframe)
+        if scope == "global":
+            n_cell = aggregate["global"]["n_trades"]
+        else:
+            cell = aggregate["por_regime"].get(scope)
+            n_cell = cell["n_trades"] if cell is not None else 0
+        if n_cell < _MIN_TRADES_CELL:
+            continue
+        scope_text, is_regime_specific = _scope_text(scope)
+        statement = _build_statement(learning, scope_text)
+        # EVO-2 (P-33): o IC é citado descritivamente — nunca
+        # critério. Sem avaliação registrada, registra-se a ausência.
+        evs = [ev for ev in memory.fetch_all("evaluations")
+               if (ev["strategy_name"] == name
+                   and ev["strategy_version"] == version
+                   and ev["symbol"] == symbol
+                   and ev["timeframe"] == timeframe)]
+        if evs:
+            status, ci_low, ci_high, n_months, _reason = \
+                _combo_bootstrap(memory, evs,
+                                 (name, version, symbol, timeframe))
+        else:
+            status, ci_low, ci_high, n_months = (
+                "sem_avaliacao", None, None, 0)
+        ic_text = _ic_clause(status, ci_low, ci_high, n_months, scope)
+        statement = (f"{statement}; {ic_text} (descritivo — P-33: "
+                     "o IC não é critério de aprovação nesta rodada)")
         if statement in existing_statements:
             continue
         hypothesis = HypothesisRecord(

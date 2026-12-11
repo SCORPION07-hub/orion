@@ -5,14 +5,16 @@ Uso:
         [--repo <caminho-do-repositorio>]
 
 O que verifica:
-1. Manifesto x espelho: por checkpoint e por tabela, os campos de
-   conteúdo são idênticos (``publication_commit`` só existe no
-   espelho, por desenho — nunca no manifesto versionado).
+1. Manifesto x espelho: por checkpoint e por tabela, as entradas são
+   idênticas — INCLUINDO ``publication_commit`` (M-13, Wave 3/4: o
+   campo existe nos dois arquivos; o manifesto versionado é a fonte
+   única de verdade e o espelho é a cópia externa).
 2. SHA-256 dos dois arquivos recebidos (para comparar com o hash
    publicado em ``docs/PROVA_ANCORA_EXTERNA.md``, que está
    versionado em git — a prova de publicação).
-3. Com ``--repo``: cada ``publication_commit`` do espelho existe no
-   histórico git do repositório (o commit que publicou o manifesto).
+3. Com ``--repo``: cada ``publication_commit`` dos dois arquivos
+   existe no histórico git do repositório (o commit que publicou
+   o manifesto).
 
 Saída 0 = tudo confere; 1 = alguma divergência. Não escreve nada.
 Só stdlib — roda em qualquer lugar, sem o ORION instalado.
@@ -33,7 +35,9 @@ def _sha256(path: Path) -> str:
 
 
 def _content(entry: dict) -> dict:
-    return {k: v for k, v in entry.items() if k != "publication_commit"}
+    # M-13 (Wave 3/4): a comparação é da entrada inteira, incluindo
+    # publication_commit — os dois arquivos carregam o campo.
+    return dict(entry)
 
 
 def main(argv) -> int:
@@ -70,11 +74,14 @@ def main(argv) -> int:
         man_tables = man_by_cp.get(cp, {})
         mir_tables = mir_by_cp.get(cp, {})
         pub = {e.get("publication_commit") for e in mir_tables.values()}
+        pub_man = {e.get("publication_commit")
+                   for e in man_tables.values()}
         report = {e.get("integrity_report_id")
                   for e in mir_tables.values()}
         print(f"\ncheckpoint {cp}")
         print(f"  integrity_report_id: {sorted(report)}")
-        print(f"  publication_commit:  {sorted(pub)}")
+        print(f"  publication_commit (espelho):   {sorted(pub)}")
+        print(f"  publication_commit (manifesto): {sorted(pub_man)}")
         print(f"  tabelas no manifesto: {len(man_tables)} | no espelho: "
               f"{len(mir_tables)}")
         if set(man_tables) != set(mir_tables):
@@ -97,15 +104,20 @@ def main(argv) -> int:
             ["git", "-C", str(repo), "log", "--format=%H"],
             capture_output=True, text=True)
         commits = set(out.stdout.split())
-        for cp in sorted(mir_by_cp):
-            pub = {e.get("publication_commit")
-                   for e in mir_by_cp[cp].values()} - {None}
-            for c in sorted(pub):
-                status = "existe no git log" if c in commits \
-                    else "NÃO ENCONTRADO no git log"
-                print(f"  {c[:8]} ({cp[:8]}): {status}")
-                if c not in commits:
-                    ok = False
+        # M-13: o publication_commit é conferido nos DOIS arquivos.
+        pubs = {}
+        for origem, by_cp in (("espelho", mir_by_cp),
+                              ("manifesto", man_by_cp)):
+            for cp in sorted(by_cp):
+                for c in {e.get("publication_commit")
+                         for e in by_cp[cp].values()} - {None}:
+                    pubs.setdefault(c, []).append(f"{origem}:{cp[:8]}")
+        for c in sorted(pubs):
+            status = "existe no git log" if c in commits \
+                else "NÃO ENCONTRADO no git log"
+            print(f"  {c[:8]} ({', '.join(pubs[c])}): {status}")
+            if c not in commits:
+                ok = False
 
     print("\nRESULTADO:", "OK — âncora confere" if ok else "FALHA — divergência")
     return 0 if ok else 1

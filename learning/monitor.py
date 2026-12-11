@@ -13,7 +13,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from core.contracts import PerformanceSnapshot
+from core.timeutil import now_utc as _now
 from core.memory import APPEND_TABLES
+from learning.adapters import bootstrap_status
 from reports.cycle import write_cycle_report
 
 __all__ = [
@@ -24,11 +26,6 @@ __all__ = [
 ]
 
 REPORT_TITLE = "ORION — Relatório de monitoramento"
-
-
-def _now() -> datetime:
-    """Instante atual em UTC (tz-aware)."""
-    return datetime.now(timezone.utc)
 
 
 def _parse_dt(value):
@@ -78,54 +75,52 @@ def snapshot_performance(memory, strategy_name, strategy_version, symbol,
     """Fotografa o desempenho atual de uma combinação, a partir da
     avaliação MAIS RECENTE (maior ``created_at``) em ``evaluations``.
 
-    Sem avaliação registrada, o snapshot é zerado (``n_trades=0``,
-    métricas ``None`` e ``max_drawdown=0.0``): o monitor registra a
-    ausência de dados em vez de inventar números. O ``as_of`` é o
-    instante da avaliação mais recente (ou o instante atual, sem
-    avaliação / quando informado explicitamente); ``created_at`` é
-    sempre o instante atual. O snapshot é gravado na memória e
-    devolvido.
+    Sem avaliação registrada, NÃO há snapshot: não há drawdown
+    medido e inventar ``max_drawdown=0.0`` seria fabricar dado
+    (I-03 / MON-1). A gravação é recusada com ``ValueError``
+    explicando a ausência — nada é escrito (fail-closed). O
+    ``as_of`` é o instante da avaliação mais recente (ou o
+    instante informado explicitamente); ``created_at`` é sempre o
+    instante atual. O snapshot é gravado na memória e devolvido.
+
+    Pendência de esquema (fora de ``learning/monitor.py``): para
+    REGISTRAR a ausência em vez de recusar, a coluna
+    ``performance.max_drawdown`` precisaria aceitar NULL (hoje é
+    ``REAL NOT NULL`` em ``core/memory.py``) e
+    ``PerformanceSnapshot.max_drawdown`` precisaria ser
+    ``float | None`` (hoje é ``float`` em ``core/contracts.py``).
+    Até lá, a recusa é a correção honesta — o caminho de leitura
+    (``detect_degradation``) já trata ``None`` como "sem
+    informação", sem alertar e sem ler 0.0.
     """
     evaluations = _matching(memory.fetch_all("evaluations"), strategy_name,
                             strategy_version, symbol, timeframe)
     now = _now()
-    if evaluations:
-        latest = evaluations[-1]
-        metrics = json.loads(latest["metrics_json"]) \
-            if latest.get("metrics_json") else {}
-        snapshot = PerformanceSnapshot(
-            snapshot_id=str(uuid.uuid4()),
-            strategy_name=strategy_name,
-            strategy_version=strategy_version,
-            symbol=symbol,
-            timeframe=timeframe,
-            segment=segment,
-            n_trades=latest["n_trades"],
-            total_return=latest["total_return"],
-            profit_factor=latest["profit_factor"],
-            expectancy=latest["expectancy"],
-            max_drawdown=latest["max_drawdown"],
-            calmar=metrics.get("calmar_ratio"),
-            as_of=as_of or _parse_dt(latest["created_at"]) or now,
-            created_at=now,
-        )
-    else:
-        snapshot = PerformanceSnapshot(
-            snapshot_id=str(uuid.uuid4()),
-            strategy_name=strategy_name,
-            strategy_version=strategy_version,
-            symbol=symbol,
-            timeframe=timeframe,
-            segment=segment,
-            n_trades=0,
-            total_return=None,
-            profit_factor=None,
-            expectancy=None,
-            max_drawdown=0.0,
-            calmar=None,
-            as_of=as_of or now,
-            created_at=now,
-        )
+    if not evaluations:
+        raise ValueError(
+            "sem avaliação registrada para "
+            f"{strategy_name} {strategy_version} {symbol} {timeframe}: "
+            "snapshot não gravado — max_drawdown ausente (nenhum "
+            "drawdown medido) e nunca inventado como 0.0 (I-03/MON-1)")
+    latest = evaluations[-1]
+    metrics = json.loads(latest["metrics_json"]) \
+        if latest.get("metrics_json") else {}
+    snapshot = PerformanceSnapshot(
+        snapshot_id=str(uuid.uuid4()),
+        strategy_name=strategy_name,
+        strategy_version=strategy_version,
+        symbol=symbol,
+        timeframe=timeframe,
+        segment=segment,
+        n_trades=latest["n_trades"],
+        total_return=latest["total_return"],
+        profit_factor=latest["profit_factor"],
+        expectancy=latest["expectancy"],
+        max_drawdown=latest["max_drawdown"],
+        calmar=metrics.get("calmar_ratio"),
+        as_of=as_of or _parse_dt(latest["created_at"]) or now,
+        created_at=now,
+    )
     memory.append_performance_snapshot(snapshot)
     return snapshot
 
@@ -148,6 +143,11 @@ def detect_degradation(baseline, current) -> dict:
 
     Valores ``None`` são "sem informação": não geram alerta
     sozinhos. ``degraded`` é True quando ``severity != "nenhuma"``.
+
+    Os limiares acima (Fase 3 §4.6.2) são PROVISÓRIOS (P-45,
+    10/12/2026) — valores de desenho, não medidos — e saem
+    declarados como tais no relatório de monitoramento
+    (``write_monitoring_report``, seção ``limiares``).
     """
     reasons = []
     severity = "nenhuma"
@@ -249,10 +249,15 @@ def write_monitoring_report(memory, output_dir="storage/reports") -> str:
 
     Para cada combinação (estratégia, versão, símbolo, timeframe) com
     snapshots: o snapshot mais recente + o resultado de
-    ``check_degradation``. Mais as contagens atuais das 15 tabelas
-    append-only e o veredicto da verificação de integridade
-    (``verify_integrity(persist=False)`` — a verificação de rotina
-    do relatório não grava um relatório de integridade novo).
+    ``check_degradation``. Mais as contagens atuais das 16 tabelas
+    append-only (``APPEND_TABLES``) e o veredicto da verificação de
+    integridade (``verify_integrity(persist=False)`` — a verificação
+    de rotina do relatório não grava um relatório de integridade
+    novo). Contagens verificadas no banco real em 11/12/2026
+    (mode=ro): 18 tabelas no banco (16 append-only + ``schema_meta``
+    + ``sqlite_sequence``), 21.943 linhas totais / 21.939
+    append-only. Os limiares de degradação (§4.6.2) são
+    PROVISÓRIOS (P-45) e saem declarados como tais no relatório.
 
     O arquivo sai em ``output_dir`` com o nome base
     ``monitoramento_<AAAAMMDD_HHMMSS>`` (versionado se já existir).
@@ -273,6 +278,19 @@ def write_monitoring_report(memory, output_dir="storage/reports") -> str:
         latest = _snapshot_from_row(rows[-1])
         degradation = check_degradation(
             memory, key[0], key[1], key[2], key[3])
+        # I14/P-32 — seção de bootstrap via acessor mediado
+        # (learning.adapters.bootstrap_status): o monitor NÃO lê o
+        # esquema de evaluations direto — o motivo de um IC ausente
+        # (poucos_meses / sem_trades / motivo_nao_registrado) vem
+        # do único ponto de mediação. Sem avaliação para a
+        # combinação, não há bootstrap a resumir.
+        bootstrap = None
+        evaluations = _matching(
+            memory.fetch_all("evaluations"),
+            key[0], key[1], key[2], key[3])
+        if evaluations:
+            bootstrap = dict(bootstrap_status(
+                memory, evaluations[-1]["evaluation_id"]))
         entries.append({
             "strategy_name": key[0],
             "strategy_version": key[1],
@@ -280,6 +298,7 @@ def write_monitoring_report(memory, output_dir="storage/reports") -> str:
             "timeframe": key[3],
             "snapshot": _snapshot_summary(latest),
             "degradation": degradation,
+            "bootstrap": bootstrap,
         })
 
     integrity = memory.verify_integrity(persist=False)
@@ -290,6 +309,16 @@ def write_monitoring_report(memory, output_dir="storage/reports") -> str:
             f"({integrity.rows_checked} linhas verificadas)."),
         "combinacoes": entries,
         "tabelas": {table: memory.count(table) for table in APPEND_TABLES},
+        "limiares": {
+            # P-45 (10/12/2026): limiares de §4.6.2 adotados como
+            # PROVISÓRIOS — valores de desenho, não medidos.
+            "provisorios": True,
+            "origem": "Fase 3 §4.6.2 (decisão P-45)",
+            "critica_expectancia_negativa": True,
+            "critica_drawdown_pp": 0.10,
+            "atencao_profit_factor": "baseline > 1.2 e atual < 1.0",
+            "atencao_queda_expectancia": 0.50,
+        },
         "integridade": {
             "verdict": integrity.verdict,
             "rows_checked": integrity.rows_checked,

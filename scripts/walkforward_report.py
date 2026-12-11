@@ -15,23 +15,23 @@ import pandas as pd
 
 from data import coinbase, yahoo
 from indicators.compute import compute_all
+from reports.format import fmt_number as _fmt
 from strategies import macd_signals, trend_rsi_signals, walk_forward
 
 FEE = 0.001
 SLIP_BPS = 5
 
 
-def _fmt(x, digits=4):
-    return "None" if x is None else f"{x:.{digits}f}"
-
-
 def _show(name, symbol, df, train, test, periods):
     for strat_name, fn in (("TrendRSI", trend_rsi_signals), ("MACD", macd_signals)):
         d2 = df.copy()
         d2["signal"] = fn(d2)
+        # D-X20: warm_up=0 EXPLÍCITO (relatório legado, sem
+        # aquecimento — declarado, não default silencioso).
         wf = walk_forward(d2, train_size=train, test_size=test,
                           initial_capital=10000.0, fee_pct=FEE,
-                          slippage_bps=SLIP_BPS, periods_per_year=periods)
+                          slippage_bps=SLIP_BPS, periods_per_year=periods,
+                          warm_up=0)
         print(f"\n{name} {symbol} {strat_name} — {len(df)} linhas, "
               f"treino {train}, teste {test}")
         for w in wf["windows"]:

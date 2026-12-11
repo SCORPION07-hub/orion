@@ -6,15 +6,11 @@ legível (para leitura humana) — e nunca sobrescreve um relatório
 existente sem versionar o nome.
 """
 import json
-from datetime import datetime, timezone
 from pathlib import Path
 
+from core.timeutil import now_iso as _now_iso
+
 __all__ = ["write_cycle_report"]
-
-
-def _now_iso() -> str:
-    """Instante atual em ISO-8601 UTC com ``Z``."""
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def _base_path(output_path) -> Path:

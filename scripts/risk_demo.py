@@ -1,6 +1,6 @@
 """Demonstração do módulo risk (Etapa 5).
 
-Uso: .venv/bin/python scripts/risk_demo.py
+Uso: python3 scripts/risk_demo.py
 Aplica o RiskManager aos sinais TrendRSI do BTC 1h (estratégia
 descartada na reavaliação) e compara com o backtest sem risco.
 
@@ -8,6 +8,21 @@ Isto é uma demonstração, não uma nova estratégia: as regras de
 sinal são as mesmas, os parâmetros não foram otimizados. O objetivo
 é mostrar as proteções funcionando: dimensionamento por risco,
 stop-loss/take-profit, limite de perda diária e limite de drawdown.
+
+O módulo risk está INTEGRADO aqui (I-09/I-35, D-X8): a demo
+dimensiona TODAS as entradas por ``RiskManager.plan_position`` —
+autoridade única que decide tamanho E bloqueio num só chamado.
+``reset_day()`` é chamado SEM capital: só zera a perda diária; o
+pico de equity persiste entre dias e o bloqueio por drawdown
+engaja de fato (a causa raiz do I-35 era o ``reset_day(capital=...)``
+diário, que reiniciava o pico todo dia e tornava o limite de 10%
+inalcançável — DD 58,43% medido na re-auditoria).
+
+Semântica do limite: o bloqueio veta NOVAS entradas; a posição já
+aberta continua gerida por stop/take. O DD realizado pode exceder
+o limite nominal pela perda limitada da operação em aberto (risco
+1%/trade) — o limite é um portão de entrada, não um teto rígido
+sobre a curva de equity.
 
 Custos de exemplo: fee 0,1% por lado + slippage 5 bps (iguais aos
 do backtest de referência). Limites padrão do RiskLimits, com
@@ -23,7 +38,7 @@ import pandas as pd
 from data.history import load_history
 from indicators.compute import compute_all
 from risk import RiskLimits, RiskManager
-from strategies import evaluate_strategy, run_backtest, trend_rsi_signals
+from strategies import run_backtest, trend_rsi_signals
 from strategies.metrics import max_drawdown
 
 FEE = 0.001
@@ -55,8 +70,11 @@ def simulate_with_risk(df, capital=10000.0):
         day = pd.to_datetime(timestamps[i], utc=True).date()
         if day != current_day:
             current_day = day
-            equity = cash + shares * closes[i]
-            mgr.reset_day(capital=equity)
+            # I-35: reset SEM capital — só zera a perda diária. O
+            # pico persiste entre dias; passar a equity corrente
+            # aqui reiniciaria o pico todo dia e neutralizaria o
+            # limite de drawdown (DD 58,43% na re-auditoria).
+            mgr.reset_day()
         equity = cash + shares * closes[i]
         mgr.update_equity(equity)
         equity_curve.append(equity)
@@ -100,12 +118,20 @@ def simulate_with_risk(df, capital=10000.0):
                 entry_cash = None
                 entry_value = None
         elif sig == "BUY":
-            size = mgr.position_size(equity, price)
-            value = size * price
-            if size <= 0:
-                stats["blocked"]["sem_stop_ou_risco"] = \
-                    stats["blocked"].get("sem_stop_ou_risco", 0) + 1
+            # I-35/D-X8: TODA entrada passa pela autoridade única
+            # de dimensionamento — plan_position decide tamanho E
+            # bloqueio (drawdown, perda diária, exposição, posições).
+            plan = mgr.plan_position(equity, price)
+            if not plan["allowed"]:
+                stats["blocked"][plan["reason"]] = \
+                    stats["blocked"].get(plan["reason"], 0) + 1
+                stats["days_blocked"].add(day)
                 continue
+            size = plan["size"]
+            value = plan["value"]
+            # Registro da posição (re-confere o gate; defesa em
+            # profundidade — plan já vetou, então recusar aqui
+            # seria um estado inconsistente do gerenciador).
             allowed, reason = mgr.open_position(value)
             if not allowed:
                 stats["blocked"][reason] = \
@@ -143,7 +169,11 @@ def main():
     d2 = df.copy()
     d2["signal"] = trend_rsi_signals(d2)
 
-    base = run_backtest(d2, 10000.0, fee_pct=FEE, slippage_bps=5)
+    # D-X20: warm_up=0 EXPLÍCITO (o backtest de referência da demo é
+    # o legado warm_up=0, como em scripts/reevaluate.py — declarado,
+    # não default silencioso).
+    base = run_backtest(d2, 10000.0, fee_pct=FEE, slippage_bps=5,
+                        warm_up=0)
     print("BTC 1h TrendRSI, 2 anos — sem risk (referência):")
     print(f"  retorno {base['total_return']:.4f} | trades {base['n_trades']} | "
           f"acerto {base['win_rate']:.2f} | DD {base['max_drawdown']:.4f} | "

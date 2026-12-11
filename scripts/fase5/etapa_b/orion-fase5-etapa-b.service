@@ -1,0 +1,35 @@
+# Unidade systemd de usuário — ORION Fase 5 Etapa B (forward paper).
+# PREPARADA, NÃO INSTALADA NEM HABILITADA. Só instalar/iniciar após
+# autorização expressa do Kauã para iniciar a Etapa B.
+#
+# Instalação (dia da autorização):
+#   mkdir -p ~/.config/systemd/user
+#   cp scripts/fase5/etapa_b/orion-fase5-etapa-b.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now orion-fase5-etapa-b.service
+# Parar:
+#   systemctl --user stop orion-fase5-etapa-b.service
+# Status/logs:
+#   systemctl --user status orion-fase5-etapa-b.service
+#   journalctl --user -u orion-fase5-etapa-b.service -f
+[Unit]
+Description=ORION Fase 5 Etapa B — forward paper ETH (pre-registro V2)
+After=network-online.target time-sync.target
+Wants=network-online.target time-sync.target
+# Falha repetida (ex.: integridade) não vira loop infinito de restart.
+StartLimitIntervalSec=3600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+WorkingDirectory=/home/hatch/workspace/orion
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 scripts/fase5/etapa_b/etapa_b.py run --confirmo-autorizacao-kaua
+Restart=on-failure
+RestartSec=30
+# Parada limpa: SIGTERM; o registry é append-only com fsync por registro.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

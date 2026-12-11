@@ -28,6 +28,18 @@ exatamente (bancos demo devem coincidir com o banco real); mudar
 a evidência aqui faria demos novos divergirem do histórico real.
 A semântica fica documentada aqui e no relatório final da Fase 2.
 
+M-09 (Wave 4): ``warm_up_lookback`` NÃO é o warm-up do lab — é
+o lookback dos indicadores da estratégia (o maior lookback entre
+os indicadores que ela usa): trend_rsi 21 = max(EMA 21, RSI 14);
+macd 26 = max(12, 26, 9); trend_rsi_breakout 21 = max(EMA 21,
+RSI 14, Donchian 20). Os valores conferem com
+``indicators.warmup.STRATEGY_MAX_LOOKBACK``. O warm-up do lab é
+outra quantidade — ``LabConfig`` (mínimo 200, padrão 250) — e
+sempre cobre o lookback: o portão do lab (``learning/lab.py``,
+I-70) recusa avaliações com ``warm_up < warm_up_lookback`` da
+versão registrada. Os valores da semente NÃO mudam (R6 acima: o
+banco real já os tem; mudar faria demos divergirem do histórico).
+
 Uso: ``python scripts/seed_library.py`` (idempotente: versões já
 registradas são puladas). O banco vive em
 ``storage/memory/orion_memory.sqlite`` (fora do git).

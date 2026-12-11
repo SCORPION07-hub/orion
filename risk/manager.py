@@ -24,7 +24,7 @@ from .guards import (
     check_stop_take_ohlc,
 )
 from .limits import RiskLimits
-from .sizing import position_size_by_pct, stop_price_for, take_price_for
+from .sizing import position_size_by_pct
 
 
 class RiskManager:
@@ -131,16 +131,53 @@ class RiskManager:
                                     open_price=open_price)
 
     def position_size(self, capital, entry_price):
-        """Tamanho da posição pelo risco por operação e pelo stop."""
+        """Tamanho da posição pelo risco por operação e pelo stop.
+
+        I-35: com o circuito acionado (drawdown ou perda diária),
+        devolve 0,0 — dimensionar enquanto bloqueado seria operar
+        por uma porta lateral; ficar de fora é a resposta certa.
+        """
+        if self.blocked:
+            return 0.0
         return position_size_by_pct(
             capital, entry_price, self.limits.max_risk_per_trade,
             self.limits.stop_loss_pct, self.limits.max_exposure)
 
-    def stop_price(self, entry_price):
-        return stop_price_for(entry_price, self.limits.stop_loss_pct)
+    def plan_position(self, capital, entry_price):
+        """Autoridade única de dimensionamento (I-09/I-35, D-X8).
 
-    def take_price(self, entry_price):
-        return take_price_for(entry_price, self.limits.take_profit_pct)
+        Um só chamado decide tamanho E bloqueio — é por aqui que
+        todo chamador dimensiona uma nova posição (a demonstração
+        usa este método; o caminho do motor ainda não o usa, ver
+        ``risk/__init__.py``). Devolve dict com ``size`` (0,0
+        quando vetado), ``value``, ``allowed`` e ``reason``:
+
+        - bloqueado (drawdown/perda diária) -> vetado, com o motivo
+          do circuito (``"bloqueado: drawdown"`` / ``"bloqueado:
+          daily_loss"``);
+        - sem stop/risco válido (size 0) -> vetado, motivo
+          ``"sem_stop_ou_risco"``;
+        - limite de exposição/posições (``allow_new_trade``) ->
+          vetado, com o motivo do limite;
+        - liberado -> ``allowed=True``, ``reason=""``.
+
+        Este método NÃO registra a posição: quem abre chama
+        ``open_position(value)`` depois (que re-confere o gate).
+        """
+        if self.blocked:
+            return {"size": 0.0, "value": 0.0, "allowed": False,
+                    "reason": f"bloqueado: {self.blocked_reason}"}
+        size = self.position_size(capital, entry_price)
+        if size <= 0:
+            return {"size": 0.0, "value": 0.0, "allowed": False,
+                    "reason": "sem_stop_ou_risco"}
+        value = float(size) * float(entry_price)
+        allowed, reason = self.allow_new_trade(value)
+        if not allowed:
+            return {"size": 0.0, "value": 0.0, "allowed": False,
+                    "reason": reason}
+        return {"size": size, "value": value, "allowed": True,
+                "reason": ""}
 
     def status(self):
         """Resumo do estado atual (para relatório)."""

@@ -1,0 +1,70 @@
+registrada: trend_rsi v1.0.0 -> REPROVADA (state_id=1)
+registrada: macd v1.0.0 -> EM INVESTIGACAO (state_id=2)
+registrada: trend_rsi_breakout v2.0.0 -> REPROVADA (state_id=3)
+integridade: ok (12 linhas verificadas)
+já registrada: trend_rsi v1.0.0 — pulando
+já registrada: macd v1.0.0 — pulando
+já registrada: trend_rsi_breakout v2.0.0 — pulando
+integridade: ok (12 linhas verificadas)
+registrada: trend_rsi v1.0.0 -> REPROVADA (state_id=1)
+registrada: macd v1.0.0 -> EM INVESTIGACAO (state_id=2)
+registrada: trend_rsi_breakout v2.0.0 -> REPROVADA (state_id=3)
+integridade: ok (12 linhas verificadas)
+sessão mintada: 3dce253d-fc31-4df5-8487-8411509b9845 (trend_rsi:BTC:1h, fonte coinbase) -> /tmp/tmp81oc_i4r/sessao.json
+sessão NÃO VINCULADA: carregue a série com carregar_serie_guardada_com_vinculo para vincular.
+warm-up 250: comprovado True (erro máx 1.07e-08, tol 1e-6)
+desenvolvimento 2022-12-31 a 2024-12-31 (17544 linhas)
+holdout: FECHADO — não avaliado neste passo
+
+TrendRSI v1 (linha de base) — veredito: DESCARTAR — PF < 1 e retorno médio negativo
+  desenvolvimento (559 trades): retorno -0.9990 | PF 0.00 | expectância -0.0123 | DD 0.9991 | Calmar -0.97 | vs B&H diluído -0.0042 | tempo investido 0.52 | valor-p binomial 1.0000 -> corrigido ×30 1.0000 (complementar)
+  R1: expectância observada -0.0123 | valor-p bruto 1.0000 -> corrigido 1.0000 (×30, m=15, decisivo) | m=1 1.0000 (1000 simulações)
+  bootstrap: expectância -0.0123 | IC 90% [-0.0133, -0.0115] | 24 meses
+  RESUMO WF: 6 janelas, 414 trades no teste, retorno médio -0.5356, mediana -0.5268, lucrativas 0/6, Sharpe médio -31.49, acerto agregado 0.00, PF agregado 0.00
+
+TrendRSI-Breakout V2 — veredito: DESCARTAR — 0 trades no teste
+  desenvolvimento (0 trades): retorno 0.0000 | PF None | expectância None | DD 0.0000 | Calmar None | vs B&H diluído 0.0000 | tempo investido 0.00 | valor-p binomial None -> corrigido ×30 None (complementar)
+  R1: sem trades no desenvolvimento — não executado
+  bootstrap: sem trades no desenvolvimento — não executado
+  RESUMO WF: 6 janelas, 0 trades no teste, retorno médio 0.0000, mediana 0.0000, lucrativas 0/6, Sharpe médio None, acerto agregado None, PF agregado None
+
+===== Critérios de aprovação (§5 da proposta) =====
+  [FALHOU] 1. expectância líquida positiva no desenvolvimento: None
+  [FALHOU] 2. WF: ≥ 20 trades no teste, PF > 1,2, retorno médio > 0, maioria das janelas lucrativas: 0 trades, PF None, média 0.0000, 0/6 janelas
+  [FALHOU] 3. bootstrap IC 90% com limite inferior > 0: sem trades
+  [FALHOU] 4. R1 valor-p corrigido (×30, m=15) < 0,05: sem trades
+  [INFO] 5. valores-p binomiais corrigidos (×30, m=15): None (BIN-1: métrica complementar, não-decisória)
+  [FALHOU] 6. Calmar positivo: None
+  [FALHOU] 7. superação do v1 (retorno líquido e PF maiores): V2 retorno 0.0000 PF None vs v1 retorno -0.9990 PF 0.00
+
+Veredito da EXP-2: DESCARTADA (veredito do walk-forward: DESCARTAR — 0 trades no teste)
+
+Resultado salvo em storage/reports/exp2_2026-12-11.json
+Holdout: FECHADO — não avaliado neste passo.
+go-ahead conferido: go-ahead do coordenador conferido
+cópia via API de backup: /tmp/bankops-t-m3e6iwbw/prova/orion_memory_copia.sqlite (sha256 782d509bbc2dad4d…)
+banco real sha256 (antes): 782d509bbc2dad4d…
+........................................./usr/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=18756) is multi-threaded, use of fork() may lead to deadlocks in the child.
+  self.pid = os.fork()
+.........................................................................................................................................................../usr/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=18756) is multi-threaded, use of fork() may lead to deadlocks in the child.
+  self.pid = os.fork()
+...................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................usage: python -m unittest [-h] --sessoes SESSOES
+python -m unittest: error: the following arguments are required: --sessoes
+.usage: python -m unittest [-h] --sessao SESSAO
+python -m unittest: error: the following arguments are required: --sessao
+.........................mintagem recusada: ApprovalRecord não encontrado: inexistente
+.............................................................RECUSADO: jobs forward indisponíveis:
+  - BTC 1h: sem dados forward — nenhuma linha posterior ao fim do holdout (2026-12-06T19:00:00+00:00)
+  - BTC 1d: série forward curta demais para o warm-up: 1 linhas, warm_up 250
+  - ETH 1d: série forward curta demais para o warm-up: 1 linhas, warm_up 250
+  - PETR4 1d: série forward curta demais para o warm-up: 1 linhas, warm_up 250
+  - VALE3 1d: série forward curta demais para o warm-up: 1 linhas, warm_up 250
+  - HGLG11 1d: série forward curta demais para o warm-up: 1 linhas, warm_up 250
+  - MXRF11 1d: série forward curta demais para o warm-up: 1 linhas, warm_up 250
+.RECUSADO: falta a flag --go-ahead-coordenador (D-X11: sem go-ahead explícito, nenhuma escrita).
+.....RECUSADO: falta a flag --go-ahead-coordenador (D-X11: sem go-ahead explícito, nenhuma escrita).
+....................................................................................................................................
+----------------------------------------------------------------------
+Ran 1128 tests in 305.517s
+
+OK

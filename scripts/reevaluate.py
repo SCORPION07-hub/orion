@@ -4,7 +4,8 @@ Uso: .venv/bin/python scripts/reevaluate.py
 Lê storage/history/, calcula indicadores, roda backtest completo
 (70/30) + walk-forward, com custos de exemplo (fee 0,1% por lado +
 slippage 5 bps — não é taxa universal). Salva o resultado em
-storage/reports/reevaluation_2026-12-06.json e imprime o relatório.
+storage/reports/reevaluation_2026-12-11.json (o relatório de
+2026-12-06 é preservado intacto) e imprime o relatório.
 
 Regras: parâmetros fixos (sem otimização), timeframes separados,
 preços brutos vs ajustados identificados por ativo.
@@ -16,9 +17,26 @@ Veredito (sobre o walk-forward, amostra do teste):
   lucrativas -> EVIDÊNCIA DE VANTAGEM
 - >= 20 trades, PF < 1 e retorno médio < 0 -> DESCARTAR
 - demais casos -> INVESTIGAR
+
+Reconciliação com o relatório do lab (I-27, Wave 4, 11/12/2026):
+experimento controlado, mesmos dados 2y (MACD BTC 1h):
+- legado (warm_up=0): 6 janelas, 59 trades, média -5,05%,
+  PF 0,722, acerto 33,9% -> DESCARTAR (reproduz este relatório);
+- lab (warm_up=250): 5 janelas, 51 trades, média -3,87%,
+  PF 0,787 -> ainda DESCARTAR;
+- lab (warm_up=0): IDÊNTICO ao legado.
+Conclusão: no mesmo período os dois métodos CONCORDAM
+(DESCARTAR). A divergência vs o relatório do lab 4y (INVESTIGAR,
+PF 1,70, média +8,07%, 53 trades) é o PERÍODO, não o método:
+o lab avaliou o desenvolvimento 2023-12-06 a 2025-12-06
+(17.544 linhas); este relatório avalia 2024-12-06 a 2026-12-06
+(17.519 linhas). O caminho legado NÃO é arquivado: ele é o
+pipeline pinado por test_exp0_audit (condição do Atlas) e os
+números acima provam que ele não diverge do lab no mesmo
+período. O warm_up=0 aqui é EXPLÍCITO (D-X20) e registrado —
+não default silencioso.
 """
 import json
-import math
 import sys
 from pathlib import Path
 
@@ -39,6 +57,33 @@ from strategies import (
 FEE = 0.001
 SLIP_BPS = 5
 
+# Reconciliação legada x lab (I-27, experimento controlado de
+# 11/12/2026, MACD BTC 1h, dados 2y). Ver a docstring do módulo.
+RECONCILIACAO_LAB = {
+    "conclusao": ("no mesmo período os dois métodos concordam "
+                  "(DESCARTAR); a divergência vs o relatório do lab "
+                  "4y é o PERÍODO, não o método"),
+    "periodo_legado": "2024-12-06 a 2026-12-06 (17.519 linhas)",
+    "periodo_lab_4y": "2023-12-06 a 2025-12-06 (17.544 linhas)",
+    "legado_warm_up_0": {
+        "janelas": 6, "trades": 59, "retorno_medio": -0.0505,
+        "profit_factor": 0.722, "acerto": 0.339,
+        "veredito": "DESCARTAR"},
+    "lab_warm_up_250": {
+        "janelas": 5, "trades": 51, "retorno_medio": -0.0387,
+        "profit_factor": 0.787, "veredito": "DESCARTAR"},
+    "lab_warm_up_0": "idêntico ao legado",
+    "lab_4y": {
+        "trades": 53, "retorno_medio": 0.0807,
+        "profit_factor": 1.70, "veredito": "INVESTIGAR"},
+    "legado_full": {"total_return": -0.127, "trades": 74},
+}
+
+# A saída desta reavaliação (11/12/2026). O relatório antigo
+# (reevaluation_2026-12-06.json) é PRESERVADO intacto — é a
+# referência de scripts/legacy_check.py.
+OUT_PATH = Path("storage/reports/reevaluation_2026-12-11.json")
+
 # (símbolo, fonte, timeframe, treino, teste, períodos/ano, proventos)
 # Períodos/ano: cripto 1h = 8760; cripto diário = 365 (calendário
 # contínuo — correção pós-auditoria do Loide, autorizada pelo
@@ -55,43 +100,11 @@ ASSETS = [
 ]
 
 
-def verdict(summary):
-    n = summary["test_total_trades"]
-    if n == 0:
-        return "DESCARTAR — 0 trades no teste"
-    if n < 20:
-        return "SEM EVIDÊNCIA — amostra pequena (< 20 trades)"
-    pf = summary["test_pooled_profit_factor"]
-    mean_ret = summary["test_mean_return"]
-    prof = summary["test_profitable_windows"]
-    n_windows = summary["n_windows"]
-    if pf is not None and pf > 1.2 and mean_ret > 0 and prof * 2 > n_windows:
-        return "EVIDÊNCIA DE VANTAGEM"
-    if pf is not None and pf < 1.0 and mean_ret < 0:
-        return "DESCARTAR — PF < 1 e retorno médio negativo"
-    return "INVESTIGAR — resultado misto ou inconsistente"
-
-
-def _fmt(x, digits=4):
-    if x is None:
-        return "None"
-    if isinstance(x, float) and math.isinf(x):
-        return "inf"
-    return f"{x:.{digits}f}"
-
-
-def _jsonable(obj):
-    if isinstance(obj, float) and (math.isinf(obj) or math.isnan(obj)):
-        return "inf" if math.isinf(obj) and obj > 0 else None
-    if isinstance(obj, tuple):
-        return [_jsonable(v) for v in obj]
-    if isinstance(obj, dict):
-        return {k: _jsonable(v) for k, v in obj.items()}
-    if isinstance(obj, list):
-        return [_jsonable(v) for v in obj]
-    if hasattr(obj, "isoformat"):
-        return obj.isoformat()
-    return obj
+from reports.format import (
+    fmt_number as _fmt,
+    jsonable as _jsonable,
+    verdict_walkforward as verdict,
+)
 
 
 def evaluate_one(symbol, source, timeframe, train, test, ppy, proventos):
@@ -111,12 +124,19 @@ def evaluate_one(symbol, source, timeframe, train, test, ppy, proventos):
     for name, fn in (("TrendRSI", trend_rsi_signals), ("MACD", macd_signals)):
         d2 = df.copy()
         d2["signal"] = fn(d2)
-        ev = evaluate_strategy(d2, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS)
+        # I-27/D-X20: warm_up=0 EXPLÍCITO (o legado sempre foi
+        # warm_up=0; o valor é declarado, não default silencioso)
+        # e data_manifest (I-31: a verificação de continuidade
+        # passa a vetar gaps — B3 1d passa no limiar de 7 dias,
+        # cripto tem 0 gaps; os números são idênticos).
+        ev = evaluate_strategy(d2, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS,
+                               warm_up=0, data_manifest=manifest)
         full = compute_metrics(ev["full"], ppy)
         out_sample = compute_metrics(ev["out_sample"], ppy)
         wf = walk_forward(d2, train_size=train, test_size=test,
                           initial_capital=10000.0, fee_pct=FEE,
-                          slippage_bps=SLIP_BPS, periods_per_year=ppy)
+                          slippage_bps=SLIP_BPS, periods_per_year=ppy,
+                          warm_up=0, data_manifest=manifest)
         out["strategies"][name] = {
             "full": full,
             "out_sample": out_sample,
@@ -176,9 +196,10 @@ def main():
             _print_strategy(symbol, tf, name, strat)
     out_dir = Path("storage/reports")
     out_dir.mkdir(parents=True, exist_ok=True)
-    out_path = out_dir / "reevaluation_2026-12-06.json"
-    out_path.write_text(json.dumps(_jsonable(results), indent=2),
-                        encoding="utf-8")
+    out_path = OUT_PATH
+    out_path.write_text(json.dumps(
+        _jsonable({"reconciliacao_lab": RECONCILIACAO_LAB,
+                   "results": results}), indent=2), encoding="utf-8")
     print(f"\nResultado salvo em {out_path}")
 
 
