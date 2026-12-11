@@ -1,0 +1,81 @@
+{
+  "documento": "FREEZE_FORWARD_v1",
+  "versao": 1,
+  "gerado_por": "script temporário /tmp/gerar_freeze_forward_v1.py, a partir da tabela publicada em docs/FASE4_ARQUITETURA_TECNICA.md §4.2.1.2 (decisão D-4.2.1.2). O script definitivo do freeze (scripts/gerar_freeze_forward.py) é item P-12, fase futura autorizada; ao existir, ele regenera este documento com a conferência contra os manifestos.",
+  "gerado_em": "2026-12-11T00:33:48.127804+00:00",
+  "git_commit": "abe7fbc11c5701aa8dc9cf39c40be77d4700c2c9",
+  "fonte": "Tabela publicada em docs/FASE4_ARQUITETURA_TECNICA.md §4.2.1.2 (D-4.2.1.2). Os manifestos de storage/history_4y/ NÃO foram lidos para gerar este documento (P-06/P-12).",
+  "series": [
+    {
+      "simbolo": "BTC",
+      "timeframe": "1h",
+      "fonte": "coinbase",
+      "congelamento": "2026-12-06T20:00:00Z",
+      "manifesto_sha256": null,
+      "manifesto_arquivo": "storage/history_4y/coinbase/BTC_1h.json",
+      "conferencia_manifesto": "pendente — a conferência do congelamento contra o campo period_end do manifesto é trabalho do script definitivo do freeze (P-12).",
+      "collected_at": "2026-12-06T21:49:14Z"
+    },
+    {
+      "simbolo": "BTC",
+      "timeframe": "1d",
+      "fonte": "coinbase",
+      "congelamento": "2026-12-05T00:00:00Z",
+      "manifesto_sha256": null,
+      "manifesto_arquivo": "storage/history_4y/coinbase/BTC_1d.json",
+      "conferencia_manifesto": "pendente — a conferência do congelamento contra o campo period_end do manifesto é trabalho do script definitivo do freeze (P-12).",
+      "collected_at": "2026-12-06T21:49:17Z"
+    },
+    {
+      "simbolo": "ETH",
+      "timeframe": "1d",
+      "fonte": "coinbase",
+      "congelamento": "2026-12-05T00:00:00Z",
+      "manifesto_sha256": null,
+      "manifesto_arquivo": "storage/history_4y/coinbase/ETH_1d.json",
+      "conferencia_manifesto": "pendente — a conferência do congelamento contra o campo period_end do manifesto é trabalho do script definitivo do freeze (P-12).",
+      "collected_at": "2026-12-06T21:49:22Z"
+    },
+    {
+      "simbolo": "PETR4",
+      "timeframe": "1d",
+      "fonte": "brapi",
+      "congelamento": "2026-12-04T03:00:00Z",
+      "manifesto_sha256": null,
+      "manifesto_arquivo": "storage/history_4y/brapi/PETR4_1d.json",
+      "conferencia_manifesto": "pendente — a conferência do congelamento contra o campo period_end do manifesto é trabalho do script definitivo do freeze (P-12).",
+      "collected_at": "2026-12-06T21:56:46Z"
+    },
+    {
+      "simbolo": "VALE3",
+      "timeframe": "1d",
+      "fonte": "brapi",
+      "congelamento": "2026-12-04T03:00:00Z",
+      "manifesto_sha256": null,
+      "manifesto_arquivo": "storage/history_4y/brapi/VALE3_1d.json",
+      "conferencia_manifesto": "pendente — a conferência do congelamento contra o campo period_end do manifesto é trabalho do script definitivo do freeze (P-12).",
+      "collected_at": "2026-12-06T21:56:47Z"
+    },
+    {
+      "simbolo": "HGLG11",
+      "timeframe": "1d",
+      "fonte": "yahoo",
+      "congelamento": "2026-12-04T13:00:00Z",
+      "manifesto_sha256": null,
+      "manifesto_arquivo": "storage/history_4y/yahoo/HGLG11_1d.json",
+      "conferencia_manifesto": "pendente — a conferência do congelamento contra o campo period_end do manifesto é trabalho do script definitivo do freeze (P-12).",
+      "collected_at": "2026-12-06T21:56:48Z"
+    },
+    {
+      "simbolo": "MXRF11",
+      "timeframe": "1d",
+      "fonte": "yahoo",
+      "congelamento": "2026-12-04T13:00:00Z",
+      "manifesto_sha256": null,
+      "manifesto_arquivo": "storage/history_4y/yahoo/MXRF11_1d.json",
+      "conferencia_manifesto": "pendente — a conferência do congelamento contra o campo period_end do manifesto é trabalho do script definitivo do freeze (P-12).",
+      "collected_at": "2026-12-06T21:56:49Z"
+    }
+  ],
+  "sha256": "83980c9f189df2a59f7eb374ce20b3e835b395a835fba0417d2f154abcede9c6"
+}
