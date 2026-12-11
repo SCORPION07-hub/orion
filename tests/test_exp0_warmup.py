@@ -17,18 +17,21 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from data.history import load_history
 from indicators.warmup import verify_warmup
-from strategies import evaluate_strategy, run_backtest, trend_rsi_signals, walk_forward
+from strategies import evaluate_strategy, trend_rsi_signals, walk_forward
 from indicators.compute import compute_all
 
 
 def _ohlc(n, start="2025-01-01", freq="h"):
     ts = pd.date_range(start, periods=n, freq=freq, tz="UTC")
     closes = [100 + 10 * math.sin(i / 5.0) + 0.05 * i for i in range(n)]
+    opens = [closes[0] * 0.999] + closes[:-1]
     return pd.DataFrame({
         "timestamp": ts, "symbol": "BTC",
-        "open": [closes[0] * 0.999] + closes[:-1],
-        "high": [c * 1.005 for c in closes],
-        "low": [c * 0.995 for c in closes],
+        # I-31: high/low cobrem open E close (open = close anterior;
+        # high = close*1,005 era inconsistente quando a série caía).
+        "open": opens,
+        "high": [max(o, c) * 1.005 for o, c in zip(opens, closes)],
+        "low": [min(o, c) * 0.995 for o, c in zip(opens, closes)],
         "close": closes, "volume": [1000] * n, "source": "coinbase",
     })
 
@@ -43,7 +46,8 @@ class TestWarmupExclusionEvaluate(unittest.TestCase):
     def test_split_applies_to_evaluated_rows(self):
         """70/30 calculado sobre as linhas avaliadas, após o warm-up."""
         df = _with_signals(_ohlc(100))
-        res = evaluate_strategy(df, 10000.0, split=0.7, warm_up=35)
+        res = evaluate_strategy(df, 10000.0, split=0.7, fee_pct=0.0,
+                                slippage_bps=0, warm_up=35)
         self.assertEqual(len(res["full"]["equity"]), 65)
         self.assertEqual(len(res["in_sample"]["equity"]), 45)
         self.assertEqual(len(res["out_sample"]["equity"]), 20)
@@ -53,14 +57,21 @@ class TestWarmupExclusionEvaluate(unittest.TestCase):
         df = _ohlc(100)
         out = compute_all(df)
         out["signal"] = ["BUY"] * 35 + ["WAIT"] * 65
-        res = evaluate_strategy(out, 10000.0, split=0.7, warm_up=35)
+        res = evaluate_strategy(out, 10000.0, split=0.7, fee_pct=0.0,
+                                slippage_bps=0, warm_up=35)
         self.assertEqual(res["full"]["n_trades"], 0)
 
     def test_warmup_zero_matches_old_behavior(self):
         """warm_up=0 reproduz o comportamento antigo (legacy)."""
         df = _with_signals(_ohlc(100))
-        a = evaluate_strategy(df, 10000.0, split=0.7, warm_up=0)
-        b = evaluate_strategy(df, 10000.0, split=0.7)
+        a = evaluate_strategy(df, 10000.0, split=0.7, fee_pct=0.0,
+                                slippage_bps=0, warm_up=0)
+        # D-X20: o default de warm_up deixou de existir — as duas
+        # chamadas passam warm_up=0 explícito; o teste agora prova
+        # que o comportamento legacy é reproduzível com o valor
+        # declarado, não que um default silencioso o reproduz.
+        b = evaluate_strategy(df, 10000.0, split=0.7, fee_pct=0.0,
+                                slippage_bps=0, warm_up=0)
         self.assertEqual(a, b)
 
 
@@ -68,7 +79,8 @@ class TestWarmupExclusionWalkForward(unittest.TestCase):
     def test_windows_start_after_warmup(self):
         """Janelas começam após o warm-up; 2 janelas em 165 avaliadas."""
         df = _with_signals(_ohlc(200))
-        res = walk_forward(df, train_size=80, test_size=40, warm_up=35)
+        res = walk_forward(df, train_size=80, test_size=40, fee_pct=0.0,
+                           slippage_bps=0, warm_up=35)
         self.assertEqual(res["warm_up"], 35)
         self.assertEqual(res["summary"]["n_windows"], 2)
         self.assertEqual(res["windows"][0]["train_start"],

@@ -16,7 +16,11 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from data import brapi
 from data.errors import SourceUnavailable
 
-SCRIPT = PROJECT_ROOT / "scripts" / "collect_history_4y.py"
+# Wave 2a (H1, 10/12/2026): o coletor foi arquivado em
+# scripts/arquivo/ (one-shot já executado; não deve ser executado).
+# O teste importa o módulo SÓ para as funções puras (_trim_to_window
+# e, via data.brapi, parse_ohlcv) — sem executar carga nem leitura.
+SCRIPT = PROJECT_ROOT / "scripts" / "arquivo" / "collect_history_4y.py"
 _spec = importlib.util.spec_from_file_location("collect_history_4y", SCRIPT)
 collect_4y = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(collect_4y)

@@ -21,7 +21,6 @@ import multiprocessing as mp
 import shutil
 import sys
 import tempfile
-import time
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -42,17 +41,27 @@ TEST_TMP_BASE = Path.home() / "workspace" / ".orion-test-tmp"
 TEST_TMP_BASE.mkdir(parents=True, exist_ok=True)
 
 
-def _writer(db, manifest, mirror, stop, done, payload, batch, target):
+def _writer(db, manifest, mirror, stop, done, payload, batch, target,
+            progress=None):
     """Processo escritor: grava aprovações até `stop` ou `target`.
 
     A escrita é ritmada (1 ms por append) para que os backups do
     processo principal aconteçam DURANTE a escrita, sem deixar o
     banco crescer sem limite (o `target` limita o tamanho final).
+    O progresso é publicado em `done` e sinalizado em `progress`
+    (Condition): o pai espera pela condição, nunca por `sleep`.
     """
     mem = Memory(db, project_root=Path(db).parent,
                  manifest_path=manifest, mirror_path=mirror,
                  git_commit_fn=lambda r, m, c: "commit-" + c[:8])
     n = 0
+
+    def _publish():
+        done.value = n  # publica o progresso (o pai lê em vida)
+        if progress is not None:
+            with progress:
+                progress.notify_all()
+
     try:
         while not stop.is_set() and n < target:
             if batch > 1:
@@ -64,8 +73,11 @@ def _writer(db, manifest, mirror, stop, done, payload, batch, target):
                             decision="aprovado", decided_at=NOW,
                             evidence_refs=(payload,)))
                         n += 1
-                done.value = n  # publica o progresso (o pai lê em vida)
-                time.sleep(0.02)
+                _publish()
+                # Ritmo + parada pronta: espera no evento `stop`
+                # (acorda na hora quando o pai pede parada), não
+                # dorme um tempo fixo.
+                stop.wait(0.02)
             else:
                 mem.append_approval(ApprovalRecord(
                     approval_id=f"w-{n}", scope="fase",
@@ -73,10 +85,10 @@ def _writer(db, manifest, mirror, stop, done, payload, batch, target):
                     decision="aprovado", decided_at=NOW,
                     evidence_refs=(payload,)))
                 n += 1
-                done.value = n  # publica o progresso (o pai lê em vida)
-                time.sleep(0.001)
+                _publish()
+                stop.wait(0.001)
     finally:
-        done.value = n
+        _publish()
         mem.close()
 
 
@@ -95,27 +107,39 @@ class TestBackupConcurrent(unittest.TestCase):
         self.addCleanup(mem.close)
         mem.checkpoint()
         stop, done = mp.Event(), mp.Value("i", 0)
+        progress = mp.Condition()
         proc = mp.Process(
             target=_writer,
             args=(str(tmp / "mem.sqlite"), str(tmp / "manifest.json"),
                   str(tmp / "mirror.json"), stop, done, payload, batch,
-                  target))
+                  target, progress))
         proc.start()
         self.addCleanup(lambda: (stop.set(), proc.join(timeout=20)))
         # Garante a sobreposição: espera o escritor gravar algumas
         # linhas ANTES do primeiro backup (senão o teste não prova
         # concorrência). O limiar final é baixo de propósito: a
         # contagem exata depende do agendamento, e o que importa é
-        # que houve escrita concorrente real.
-        deadline = time.time() + 10
-        while done.value < 5 and time.time() < deadline:
-            time.sleep(0.02)
-        self.assertGreaterEqual(
-            done.value, 5, "o escritor não começou a escrever")
+        # que houve escrita concorrente real. A espera é pela
+        # Condition (o escritor sinaliza a cada lote), com prazo
+        # que falha o teste — nunca por `sleep` fixo.
+        with progress:
+            started = progress.wait_for(lambda: done.value >= 5,
+                                        timeout=10)
+        self.assertTrue(started, "o escritor não começou a escrever")
         paths = []
         try:
             for _ in range(n_backups):
-                time.sleep(0.1)
+                # Deixa o escritor avançar entre backups, para que
+                # os backups capturem estados distintos: espera o
+                # progresso avançar pelo menos 25 linhas (ou o
+                # escritor terminar). Antes era `sleep(0.1)` — o
+                # mesmo avanço, mas medido em linhas escritas, não
+                # em tempo de relógio.
+                before = done.value
+                with progress:
+                    progress.wait_for(
+                        lambda: done.value >= before + 25
+                        or done.value >= target, timeout=10)
                 paths.append(mem.backup())
         finally:
             stop.set()

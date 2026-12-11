@@ -10,7 +10,80 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from strategies.r1 import generate_random_entries, r1_pvalue
+from strategies.r1 import (
+    DEFAULT_N_SIMS,
+    generate_random_entries,
+    k_max_no_limiar,
+    m_max_por_marco,
+    piso_r1,
+    r1_pvalue,
+    r1_pvalue_corrigido,
+)
+
+
+class TestA7Piso(unittest.TestCase):
+    """A7-1 (Fase 3 Etapa 2, P-13/P-14): N=100.000 torna o A7
+    satisfazível nos dois marcos com a família atual (m=14/15).
+
+    Menor p corrigido alcançável = piso × 2m, com piso = 1/(N+1)
+    (k=0). Valores de referência: revisão integrada §3.2/§3.4 e
+    docs/FASE3_ETAPA1_A7-1_ANALISE.md §2 (recomputação exata).
+    """
+
+    def test_piso_r1_permite_a7_m14(self):
+        from learning.lab import LabConfig
+        n = LabConfig().r1_n_sims
+        self.assertEqual(n, 100000)
+        self.assertEqual(n, DEFAULT_N_SIMS)
+        # Piso medido pelo próprio r1_pvalue (k=0: nenhuma
+        # simulação >= observado) == 1/(N+1).
+        piso = r1_pvalue(0.01, [0.0] * n)
+        self.assertEqual(piso, 1 / (n + 1))
+        self.assertEqual(piso, piso_r1(n))
+        for m in (14, 15):
+            menor_corrigido = r1_pvalue_corrigido(piso, m)
+            self.assertLess(menor_corrigido, 0.01,
+                            f"m={m}: marco 12m insatisfazível")
+            self.assertLess(menor_corrigido, 0.04,
+                            f"m={m}: marco 24m insatisfazível")
+        # m=14: 28/100001; m=15: 30/100001 (valores exatos).
+        self.assertAlmostEqual(
+            r1_pvalue_corrigido(piso, 14), 28 / 100001)
+        self.assertAlmostEqual(
+            r1_pvalue_corrigido(piso, 15), 30 / 100001)
+
+    def test_tetos_de_m_por_marco(self):
+        # P-24: com N=100.000, m ≤ 500 (12m) / ≤ 2.000 (24m);
+        # referência com N=10.000: 50/200 (decisão rejeitada P-13).
+        self.assertEqual(m_max_por_marco(100000, 0.01), 500)
+        self.assertEqual(m_max_por_marco(100000, 0.04), 2000)
+        self.assertEqual(m_max_por_marco(10000, 0.01), 50)
+        self.assertEqual(m_max_por_marco(10000, 0.04), 200)
+        self.assertEqual(m_max_por_marco(1000, 0.01), 5)
+        self.assertEqual(m_max_por_marco(1000, 0.04), 20)
+
+    def test_k_max_no_limiar(self):
+        # Revisão §3.4.1: com N=100.000 e m=15, k ≤ 32 (12m) e
+        # k ≤ 132 (24m); com N=10.000, k ≤ 2 e k ≤ 12.
+        self.assertEqual(k_max_no_limiar(100000, 15, 0.01), 32)
+        self.assertEqual(k_max_no_limiar(100000, 15, 0.04), 132)
+        self.assertEqual(k_max_no_limiar(10000, 15, 0.01), 2)
+        self.assertEqual(k_max_no_limiar(10000, 15, 0.04), 12)
+        self.assertEqual(k_max_no_limiar(100000, 14, 0.01), 34)
+        self.assertEqual(k_max_no_limiar(100000, 14, 0.04), 141)
+
+    def test_corrigido_nunca_usa_p_bruto(self):
+        # p bruto 0,04 < 0,05 reprovaria "no bruto" e passa no
+        # corrigido? Não: ×28 = 1,0. O bruto nunca decide.
+        self.assertEqual(r1_pvalue_corrigido(0.04, 14), 1.0)
+        self.assertEqual(r1_pvalue_corrigido(0.001, 14), 0.028)
+        self.assertIsNone(r1_pvalue_corrigido(None, 14))
+        with self.assertRaises(ValueError):
+            r1_pvalue_corrigido(0.01, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
 
 
 class TestR1Generation(unittest.TestCase):

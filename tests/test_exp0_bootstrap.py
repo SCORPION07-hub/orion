@@ -3,6 +3,10 @@
 O bootstrap de estratégias não é executado na EXP-0. Estes testes só
 preparam a especificação e o teste técnico com dados sintéticos.
 """
+import hashlib
+import json
+import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -22,6 +26,20 @@ def _synthetic(n_months=12, per_month=5):
             returns.append(0.01 * (1 if (i + m) % 2 == 0 else -1))
             months.append(f"2025-{m + 1:02d}")
     return returns, months
+
+
+def _sha256_result(result: dict) -> str:
+    """sha256 do JSON canônico do resultado (chaves ordenadas)."""
+    return hashlib.sha256(
+        json.dumps(result, sort_keys=True).encode()).hexdigest()
+
+
+# M13: saída fixada da configuração de produção (seed 7, 10.000
+# resamples) sobre os dados sintéticos de _synthetic(). Qualquer
+# mudança legítima de algoritmo exige atualização deliberada deste
+# valor — nunca silenciosa.
+SHA256_PRODUCAO = ("91607e09293753bdf7b7d7ddd23d79c3f1936dbc7c32957b8a6"
+                     "bd17569f730ae")
 
 
 class TestBlockBootstrap(unittest.TestCase):
@@ -80,6 +98,57 @@ class TestBlockBootstrap(unittest.TestCase):
         res = block_bootstrap_expectancy(returns, months, n_resamples=50,
                                          seed=1)
         self.assertEqual(res["n_months"], 12)
+
+
+class TestDeterminismoProducao(unittest.TestCase):
+    """M13 — regressão de determinismo do bootstrap (I-19).
+
+    Configuração de produção do lab (``LabConfig``: seed 7, 10.000
+    resamples): duas execuções no mesmo processo e em processos
+    separados (``PYTHONHASHSEED=0`` e ``12345``) produzem dicts
+    idênticos e o mesmo sha256, fixado aqui. É o teste (b) da Fase 4
+    §4.1.3 (C20) — um só teste, sem duplicata com o B5.
+    """
+
+    def test_determinismo_config_producao(self):
+        returns, months = _synthetic()
+        a = block_bootstrap_expectancy(returns, months,
+                                       n_resamples=10000, seed=7)
+        b = block_bootstrap_expectancy(returns, months,
+                                       n_resamples=10000, seed=7)
+        self.assertEqual(a, b)
+        self.assertEqual(a["seed"], 7)
+        self.assertEqual(a["n_resamples"], 10000)
+        self.assertEqual(_sha256_result(a), SHA256_PRODUCAO)
+
+    def test_determinismo_entre_processos(self):
+        # Mesmo cálculo em dois processos com PYTHONHASHSEED
+        # distintos: o hash tem de ser idêntico (e igual ao fixado).
+        code = (
+            "import hashlib, json, sys; "
+            f"sys.path.insert(0, {str(PROJECT_ROOT)!r}); "
+            "from strategies.bootstrap import "
+            "block_bootstrap_expectancy; "
+            "returns = []; months = []; "
+            "[(returns.append(0.01 * (1 if (i + m) % 2 == 0 else -1)), "
+            "months.append(f'2025-{m + 1:02d}')) "
+            "for m in range(12) for i in range(5)]; "
+            "r = block_bootstrap_expectancy(returns, months, "
+            "n_resamples=10000, seed=7); "
+            "print(hashlib.sha256(json.dumps(r, sort_keys=True)"
+            ".encode()).hexdigest())"
+        )
+        hashes = []
+        for seed in ("0", "12345"):
+            env = dict(os.environ)
+            env["PYTHONHASHSEED"] = seed
+            proc = subprocess.run(
+                [sys.executable, "-c", code],
+                capture_output=True, text=True, env=env, timeout=120)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            hashes.append(proc.stdout.strip())
+        self.assertEqual(hashes[0], hashes[1])
+        self.assertEqual(hashes[0], SHA256_PRODUCAO)
 
 
 if __name__ == "__main__":

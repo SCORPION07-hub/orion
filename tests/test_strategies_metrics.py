@@ -12,6 +12,8 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from strategies.backtest import run_backtest
 from strategies.base import Signal
 from strategies.metrics import (
+    BINOMIAL_LABEL,
+    binomial_pvalue,
     compute_metrics,
     expectancy,
     expectancy_value,
@@ -121,7 +123,8 @@ class TestComputeMetrics(unittest.TestCase):
             "close": [100.0, 110.0, 120.0, 130.0, 140.0],
             "signal": [Signal.BUY, Signal.WAIT, Signal.SELL, Signal.WAIT, Signal.WAIT],
         })
-        result = run_backtest(df, 10000.0)
+        result = run_backtest(df, 10000.0, fee_pct=0.0, slippage_bps=0,
+                                warm_up=0)
         m = compute_metrics(result)
         self.assertEqual(m["n_trades"], 1)
         self.assertAlmostEqual(m["total_return"], 130 / 110 - 1, places=4)
@@ -140,12 +143,69 @@ class TestComputeMetrics(unittest.TestCase):
             "close": [100.0, 101.0, 102.0],
             "signal": [Signal.WAIT, Signal.WAIT, Signal.WAIT],
         })
-        m = compute_metrics(run_backtest(df, 10000.0))
+        m = compute_metrics(run_backtest(df, 10000.0, fee_pct=0.0,
+                                           slippage_bps=0, warm_up=0))
         self.assertIsNone(m["win_rate"])
         self.assertIsNone(m["win_rate_ci"])
         self.assertIsNone(m["profit_factor"])
         self.assertIsNone(m["expectancy"])
         self.assertIsNone(m["sharpe_ratio"])
+
+
+class TestBinomialQuarentena(unittest.TestCase):
+    """BIN-1 (P-26): quarentena do binomial."""
+
+    def test_binomial_rotulado_complementar(self):
+        """O binomial carrega o rótulo canônico e a limitação do
+        nulo 50% na docstring e no resultado de `compute_metrics`."""
+        self.assertEqual(
+            BINOMIAL_LABEL,
+            "métrica complementar — nunca critério de aprovação")
+        self.assertIn(BINOMIAL_LABEL, binomial_pvalue.__doc__)
+        self.assertIn("50%", binomial_pvalue.__doc__)
+        df = pd.DataFrame({
+            "timestamp": pd.date_range("2026-11-01", periods=3,
+                                       freq="1h", tz="UTC"),
+            "close": [100.0, 101.0, 102.0],
+            "signal": [Signal.WAIT, Signal.WAIT, Signal.WAIT],
+        })
+        m = compute_metrics(run_backtest(df, 10000.0, fee_pct=0.0,
+                                           slippage_bps=0, warm_up=0))
+        self.assertEqual(m["win_rate_pvalue_label"], BINOMIAL_LABEL)
+
+    def test_binomial_nunca_decisorio(self):
+        """Nenhum caminho decisório lê o binomial: por inspeção de
+        código, `check_criteria`, `check_criteria_forward`,
+        `recommend`, `_verdict` e `_cell` não referenciam
+        `binomial_pvalue` nem `win_rate_pvalue` (a única menção
+        permitida no seletor/motor é a guarda de quarentena)."""
+        import ast
+
+        decisory = {
+            "learning/selector.py": {
+                "check_criteria", "check_criteria_forward", "recommend",
+                "evidence_table"},
+            "learning/engine.py": {"_verdict", "_cell"},
+        }
+        for rel, fnames in decisory.items():
+            path = PROJECT_ROOT / rel
+            tree = ast.parse(path.read_text())
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.FunctionDef):
+                    continue
+                if node.name not in fnames:
+                    continue
+                names = set()
+                for sub in ast.walk(node):
+                    if isinstance(sub, ast.Name):
+                        names.add(sub.id)
+                    if isinstance(sub, ast.Attribute):
+                        names.add(sub.attr)
+                    if isinstance(sub, ast.Constant) \
+                            and isinstance(sub.value, str):
+                        names.add(sub.value)
+                self.assertNotIn("binomial_pvalue", names, rel)
+                self.assertNotIn("win_rate_pvalue", names, rel)
 
 
 if __name__ == "__main__":

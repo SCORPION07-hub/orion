@@ -67,9 +67,11 @@ class TestCheckpointSuccess(unittest.TestCase):
         # desde I2, com approval_consumptions).
         self.assertEqual(len(manifest["entries"]), len(APPEND_TABLES))
         self.assertEqual(len(mirror["entries"]), len(APPEND_TABLES))
-        # Manifesto: só campos de conteúdo, sem publication_commit.
+        # Manifesto: carrega publication_commit como o espelho
+        # (M-13) — preenchido com o commit após a publicação.
         for entry in manifest["entries"]:
-            self.assertNotIn("publication_commit", entry)
+            self.assertEqual(entry["publication_commit"],
+                             result["publication_commit"])
             self.assertIn("integrity_report_id", entry)
             self.assertIn("last_record_hash", entry)
         # Espelho: mesmos campos + publication_commit preenchido.
@@ -180,14 +182,22 @@ class TestCheckpointAtomicityAtlas2(unittest.TestCase):
         calls = {"failed": False}
 
         def flaky_append(path, entries, with_publication):
-            if (path == mem.manifest_path and not calls["failed"]
-                    and not with_publication):
+            # M-13: o passo 4 do checkpoint escreve o manifesto COM
+            # publication (with_publication=True) — a falha tem de
+            # ser injetada na primeira escrita do manifesto, seja
+            # qual for o flag, senão o rebuild nunca é exercitado.
+            if (path == mem.manifest_path and not calls["failed"]):
                 calls["failed"] = True
                 raise OSError("escrita do manifesto falhou (simulado)")
             return original(path, entries, with_publication)
 
         mem._append_entries = flaky_append
         result = mem.checkpoint()
+        # A falha simulada TEM de ter disparado — sem ela o teste
+        # passaria sem exercitar o rebuild.
+        self.assertTrue(calls["failed"],
+                        "a falha simulada não disparou; o rebuild "
+                        "não foi exercitado")
         self.assertTrue(result["ok"])
         manifest = _load(tmp / "manifest.json")
         mirror = _load(tmp / "mirror.json")
@@ -215,6 +225,12 @@ class TestCheckpointValidationAtlas3(unittest.TestCase):
     """Critério 3 do Atlas (parte): validação dos checkpoints."""
 
     def test_mirror_ahead_is_recoverable_not_failure(self):
+        # I-24 (Wave 2a, NOVO-1): espelho adiante do manifesto continua
+        # recuperavel e NAO e falha — mas tambem NAO e mais "ok": o
+        # veredito passa a ser "divergente" ("ok" so com zero
+        # divergencias). A intencao do teste (recuperavel, nao falha)
+        # esta preservada: checkpoint_ok True, memoria nao trava, e
+        # repair_manifest_from_mirror() restaura o "ok".
         mem, tmp, _ = make_memory(self)
         mem.append_approval(_approval())
         mem.checkpoint()
@@ -225,10 +241,14 @@ class TestCheckpointValidationAtlas3(unittest.TestCase):
         (tmp / "manifest.json").write_text(
             json.dumps(manifest), encoding="utf-8")
         report = mem.verify_integrity()
-        self.assertEqual(report.verdict, "ok")
+        self.assertEqual(report.verdict, "divergente")
         self.assertTrue(report.checkpoint_ok)
+        self.assertTrue(report.chain_ok)
+        self.assertFalse(mem.read_only)
         self.assertTrue(any("espelho tem entrada que o manifesto não tem" in m
                             for m in report.mismatches))
+        self.assertTrue(mem.repair_manifest_from_mirror())
+        self.assertEqual(mem.verify_integrity().verdict, "ok")
 
     def test_manifest_ahead_is_failure(self):
         mem, tmp, _ = make_memory(self)

@@ -23,11 +23,11 @@ import pandas as pd
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from data.history import clean_history, detect_incomplete_candles, validate_history
+from data.history import detect_incomplete_candles, validate_history
 from indicators.compute import compute_all
 from indicators.validation import validate as validate_indicators
 from risk import check_stop_take_ohlc
-from strategies import macd_signals, run_backtest, trend_rsi_signals, walk_forward
+from strategies import run_backtest, trend_rsi_signals, walk_forward
 
 FEE = 0.001
 SLIP_BPS = 5
@@ -37,12 +37,15 @@ def _ohlc(n, start="2025-01-01", freq="h", close0=100.0, zero_volume_at=None):
     """Série sintética determinística: tendência + oscilação."""
     ts = pd.date_range(start, periods=n, freq=freq, tz="UTC")
     closes = [close0 + 10 * math.sin(i / 5.0) + 0.05 * i for i in range(n)]
+    opens = [closes[0] * 0.999] + closes[:-1]
     df = pd.DataFrame({
         "timestamp": ts,
         "symbol": "BTC",
-        "open": [closes[0] * 0.999] + closes[:-1],
-        "high": [c * 1.005 for c in closes],
-        "low": [c * 0.995 for c in closes],
+        # I-31: high/low cobrem open E close (open = close anterior;
+        # high = close*1,005 era inconsistente quando a série caía).
+        "open": opens,
+        "high": [max(o, c) * 1.005 for o, c in zip(opens, closes)],
+        "low": [min(o, c) * 0.995 for o, c in zip(opens, closes)],
         "close": closes,
         "volume": [0 if i == zero_volume_at else 1000 for i in range(n)],
         "source": "coinbase",
@@ -79,17 +82,19 @@ class TestG0Reproducibility(unittest.TestCase):
     def test_backtest_twice_identical(self):
         """G0: mesma entrada e configuração -> resultados idênticos."""
         df = _with_signals(_ohlc(200))
-        a = run_backtest(df, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS)
-        b = run_backtest(df, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS)
+        a = run_backtest(df, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS,
+                         warm_up=0)
+        b = run_backtest(df, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS,
+                         warm_up=0)
         self.assertEqual(a, b)
 
     def test_walkforward_twice_identical(self):
         """G0: walk-forward reproduzível (sem aleatoriedade)."""
         df = _with_signals(_ohlc(200))
         a = walk_forward(df, train_size=80, test_size=40,
-                         fee_pct=FEE, slippage_bps=SLIP_BPS)
+                         fee_pct=FEE, slippage_bps=SLIP_BPS, warm_up=0)
         b = walk_forward(df, train_size=80, test_size=40,
-                         fee_pct=FEE, slippage_bps=SLIP_BPS)
+                         fee_pct=FEE, slippage_bps=SLIP_BPS, warm_up=0)
         self.assertEqual(a, b)
 
 
@@ -97,7 +102,8 @@ class TestG0Reconciliation(unittest.TestCase):
     def test_trade_book_matches_equity(self):
         """G0: livro de operações e curva de capital coincidem (1e-9)."""
         df = _with_signals(_ohlc(500))
-        res = run_backtest(df, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS)
+        res = run_backtest(df, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS,
+                         warm_up=0)
         capital = 10000.0
         for t in res["trades"]:
             capital *= (1 + t["return"])
@@ -124,7 +130,8 @@ class TestG0CostsManual(unittest.TestCase):
             "close": closes, "signal": ["BUY", "SELL", "WAIT", "WAIT"],
             "symbol": "BTC", "source": "coinbase",
         })
-        res = run_backtest(df, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS)
+        res = run_backtest(df, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS,
+                         warm_up=0)
         entry_exec = 110.0 * 1.0005
         entry_fee = 10000.0 * 0.001
         shares = (10000.0 - entry_fee) / entry_exec
@@ -152,7 +159,8 @@ class TestG0CostsManual(unittest.TestCase):
             "close": closes, "signal": ["BUY", "WAIT", "WAIT", "WAIT"],
             "symbol": "BTC", "source": "coinbase",
         })
-        res = run_backtest(df, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS)
+        res = run_backtest(df, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS,
+                         warm_up=0)
         entry_exec = 110.0 * 1.0005
         shares = (10000.0 - 10.0) / entry_exec
         exit_exec = 130.0 * 0.9995
@@ -167,7 +175,8 @@ class TestG0CostsManual(unittest.TestCase):
     def test_zero_costs_net_equals_gross(self):
         """G0 custos: sem custos, líquido é igual ao bruto."""
         df = _with_signals(_ohlc(200))
-        res = run_backtest(df, 10000.0, fee_pct=0.0, slippage_bps=0.0)
+        res = run_backtest(df, 10000.0, fee_pct=0.0, slippage_bps=0.0,
+                         warm_up=0)
         self.assertAlmostEqual(res["total_return"], res["total_return_gross"])
         self.assertEqual(res["total_fees"], 0.0)
 
@@ -231,14 +240,14 @@ class TestG0Position(unittest.TestCase):
         res = run_backtest(
             self._df([100.0, 110.0, 120.0, 130.0, 140.0],
                      ["BUY", "BUY", "SELL", "WAIT", "WAIT"]),
-            10000.0)
+            10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS, warm_up=0)
         self.assertEqual(res["n_trades"], 1)
 
     def test_no_entry_on_signal_candle(self):
         """G0 posição: sinal no último candle não executa (sem próximo close)."""
         res = run_backtest(
             self._df([100.0, 110.0, 120.0], ["WAIT", "WAIT", "BUY"]),
-            10000.0)
+            10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS, warm_up=0)
         self.assertEqual(res["n_trades"], 0)
 
     def test_open_position_marked_to_market(self):
@@ -252,7 +261,7 @@ class TestG0Position(unittest.TestCase):
         res = run_backtest(
             self._df([100.0, 110.0, 120.0, 130.0],
                      ["BUY", "WAIT", "WAIT", "WAIT"]),
-            10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS)
+            10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS, warm_up=0)
         shares = (10000.0 - 10.0) / (110.0 * 1.0005)
         self.assertAlmostEqual(res["equity"][-1], shares * 130.0, places=6)
         self.assertAlmostEqual(res["final_capital_mark_to_market"],
@@ -271,7 +280,7 @@ class TestG0Position(unittest.TestCase):
         res = run_backtest(
             self._df([100.0, 110.0, 120.0, 130.0],
                      ["BUY", "SELL", "WAIT", "WAIT"]),
-            10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS)
+            10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS, warm_up=0)
         self.assertEqual(res["n_trades"], 1)
         self.assertAlmostEqual(res["final_capital_mark_to_market"],
                                res["final_capital"], places=9)
@@ -342,7 +351,8 @@ class TestG0Warmup(unittest.TestCase):
             "close": closes, "signal": signals,
             "symbol": "BTC", "source": "coinbase",
         })
-        res = run_backtest(df, 10000.0, warm_up=35)
+        res = run_backtest(df, 10000.0, fee_pct=0.0, slippage_bps=0,
+                         warm_up=35)
         self.assertEqual(res["n_trades"], 0)
         self.assertEqual(len(res["equity"]), 15)
         self.assertEqual(res["equity"][0], 10000.0)
@@ -354,9 +364,11 @@ class TestG0Warmup(unittest.TestCase):
         """G0 warm-up: warm-up negativo ou maior que os dados é erro."""
         df = _with_signals(_ohlc(100))
         with self.assertRaises(ValueError):
-            run_backtest(df, 10000.0, warm_up=-1)
+            run_backtest(df, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS,
+                         warm_up=-1)
         with self.assertRaises(ValueError):
-            run_backtest(df, 10000.0, warm_up=100)
+            run_backtest(df, 10000.0, fee_pct=FEE, slippage_bps=SLIP_BPS,
+                         warm_up=100)
 
 
 class TestG0Data(unittest.TestCase):

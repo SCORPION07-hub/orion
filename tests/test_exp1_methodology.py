@@ -19,6 +19,13 @@ import pandas as pd
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
+# D-X20 (M-06/I-70): custos e warm-up EXPLÍCITOS em toda chamada —
+# zero declarado onde o teste isola comportamento alheio a custos
+# (o defeito era o default silencioso, não o zero declarado). Os
+# valores esperados abaixo foram calculados com custo zero; nada
+# muda neles. Custos realistas (cripto 0,1%/lado + 5 bps) são os do
+# modo lab (LabConfig) e não os destes testes de identidade.
+ZERO = {"fee_pct": 0.0, "slippage_bps": 0, "warm_up": 0}
 import data.history as history
 from indicators.compute import compute_all
 from indicators.warmup import (
@@ -45,11 +52,14 @@ from strategies import (
 def _ohlc(n, start="2025-01-01", freq="h"):
     ts = pd.date_range(start, periods=n, freq=freq, tz="UTC")
     closes = [100 + 10 * math.sin(i / 5.0) + 0.05 * i for i in range(n)]
+    opens = [closes[0] * 0.999] + closes[:-1]
     return pd.DataFrame({
         "timestamp": ts, "symbol": "BTC",
-        "open": [closes[0] * 0.999] + closes[:-1],
-        "high": [c * 1.005 for c in closes],
-        "low": [c * 0.995 for c in closes],
+        # I-31: high/low cobrem open E close (open = close anterior;
+        # high = close*1,005 era inconsistente quando a série caía).
+        "open": opens,
+        "high": [max(o, c) * 1.005 for o, c in zip(opens, closes)],
+        "low": [min(o, c) * 0.995 for o, c in zip(opens, closes)],
         "close": closes, "volume": [1000] * n, "source": "coinbase",
     })
 
@@ -81,7 +91,7 @@ class TestDilutedBuyAndHold(unittest.TestCase):
         df["signal"] = "WAIT"
         df.loc[df.index[1], "signal"] = "BUY"
         df.loc[df.index[-2], "signal"] = "SELL"
-        res = run_backtest(df, 10000.0)
+        res = run_backtest(df, 10000.0, **ZERO)
         self.assertEqual(res["n_trades"], 1)
         r_int = df["close"].iloc[-1] / df["close"].iloc[2] - 1
         self.assertAlmostEqual(diluted_buy_and_hold(res["trades"]),
@@ -90,7 +100,7 @@ class TestDilutedBuyAndHold(unittest.TestCase):
     def test_diluted_matches_invested_rows(self):
         # R_dil = produto dos retornos do ativo nas linhas investidas.
         df = _with_signals(_ohlc(400))
-        res = run_backtest(df, 10000.0)
+        res = run_backtest(df, 10000.0, **ZERO)
         closes = df["close"].tolist()
         factor = 1.0
         for t in res["trades"]:
@@ -102,7 +112,7 @@ class TestDilutedBuyAndHold(unittest.TestCase):
     def test_never_invested_is_zero(self):
         df = _with_signals(_ohlc(300))
         df["signal"] = "WAIT"
-        res = run_backtest(df, 10000.0)
+        res = run_backtest(df, 10000.0, **ZERO)
         self.assertEqual(res["n_trades"], 0)
         self.assertEqual(diluted_buy_and_hold(res["trades"]), 0.0)
 
@@ -188,7 +198,8 @@ class TestHoldout(unittest.TestCase):
         dev, holdout, cut = holdout_split(df, warm_up=200,
                                           holdout_frac=0.4)
         sig = _with_signals(holdout)
-        res_a = run_backtest(sig, 10000.0, warm_up=200)
+        res_a = run_backtest(sig, 10000.0, fee_pct=0.0, slippage_bps=0,
+                               warm_up=200)
 
         df2 = df.copy()
         df2.loc[df2.index[50], "close"] = df2["close"].iloc[50] * 1.5
@@ -196,7 +207,8 @@ class TestHoldout(unittest.TestCase):
                                        holdout_frac=0.4)
         pd.testing.assert_frame_equal(holdout, holdout2)
         sig2 = _with_signals(holdout2)
-        res_b = run_backtest(sig2, 10000.0, warm_up=200)
+        res_b = run_backtest(sig2, 10000.0, fee_pct=0.0, slippage_bps=0,
+                               warm_up=200)
         self.assertEqual(res_a["total_return"], res_b["total_return"])
         self.assertEqual(res_a["n_trades"], res_b["n_trades"])
 
@@ -204,7 +216,8 @@ class TestHoldout(unittest.TestCase):
         df = _ohlc(500)
         _, holdout, _ = holdout_split(df, warm_up=200, holdout_frac=0.4)
         sig = _with_signals(holdout)
-        res = run_backtest(sig, 10000.0, warm_up=200)
+        res = run_backtest(sig, 10000.0, fee_pct=0.0, slippage_bps=0,
+                               warm_up=200)
         self.assertEqual(len(res["equity"]), 200)
 
 
@@ -236,7 +249,8 @@ class TestWalkForwardLab(unittest.TestCase):
     def test_runs_and_evaluates_only_test(self):
         df = _ohlc(600)
         res = walk_forward_lab(df, trend_rsi_signals, train_size=100,
-                               test_size=50, warm_up=200)
+                               test_size=50, warm_up=200,
+                               fee_pct=0.0, slippage_bps=0)
         self.assertGreater(res["summary"]["n_windows"], 0)
         self.assertEqual(res["warm_up"], 200)
         for w in res["windows"]:
@@ -247,15 +261,18 @@ class TestWalkForwardLab(unittest.TestCase):
         df = _ohlc(600)
         with self.assertRaises(ValueError):
             walk_forward_lab(df, trend_rsi_signals, train_size=100,
-                             test_size=50, warm_up=100)
+                             test_size=50, warm_up=100,
+                             fee_pct=0.0, slippage_bps=0)
 
     def test_lab_matches_legacy_on_synthetic(self):
         # Sinais idênticos (prova de sinais) => mesmo resumo.
         df = _ohlc(600)
         lab = walk_forward_lab(df, trend_rsi_signals, train_size=100,
-                               test_size=50, warm_up=200)
+                               test_size=50, warm_up=200,
+                               fee_pct=0.0, slippage_bps=0)
         legacy = walk_forward(_with_signals(df), train_size=100,
-                              test_size=50, warm_up=200)
+                              test_size=50, warm_up=200,
+                              fee_pct=0.0, slippage_bps=0)
         self.assertEqual(lab["summary"]["test_total_trades"],
                          legacy["summary"]["test_total_trades"])
         self.assertAlmostEqual(lab["summary"]["test_mean_return"],

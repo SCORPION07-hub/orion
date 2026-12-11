@@ -16,7 +16,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from core.contracts import ApprovalRecord  # noqa: E402
-from core.memory import BackupError, Memory, RestoreError  # noqa: E402
+from core.memory import Memory, RestoreError  # noqa: E402
 
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
 

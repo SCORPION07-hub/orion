@@ -36,6 +36,52 @@ class TestTrendRSI(unittest.TestCase):
         out = generate_signals(_df(vr=0.0))
         self.assertTrue((out == Signal.WAIT).all())
 
+    def test_sell_blocked_on_zero_volume(self):
+        """P-39 (Wave 2b): SELL sobre linha de volume zero vira
+        WAIT — antes desta correção o SELL (só EMA) operava sobre
+        candles sem volume; o BUY já era barrado pelo vr >= 0,5."""
+        out = generate_signals(_df(ema9=9.0, ema21=10.0, vr=0.0))
+        self.assertTrue((out == Signal.WAIT).all())
+
+    def test_sell_blocked_on_zero_volume_with_volume_column(self):
+        """Com coluna 'volume': a linha de volume 0 vira WAIT
+        mesmo com volume_ratio artificialmente válido (1,0) — é a
+        coluna de volume que decide, não o ratio."""
+        df = _df(n=3, ema9=9.0, ema21=10.0, vr=1.0)
+        df["volume"] = [100.0, 0.0, 100.0]
+        out = generate_signals(df)
+        self.assertEqual(out.iloc[0], Signal.SELL)
+        self.assertEqual(out.iloc[1], Signal.WAIT)
+        self.assertEqual(out.iloc[2], Signal.SELL)
+
+    def test_buy_blocked_on_zero_volume_with_volume_column(self):
+        """Com coluna 'volume': BUY sobre volume 0 vira WAIT
+        mesmo com volume_ratio 1,0."""
+        df = _df(n=3, vr=1.0)
+        df["volume"] = [100.0, 0.0, 100.0]
+        out = generate_signals(df)
+        self.assertEqual(out.iloc[0], Signal.BUY)
+        self.assertEqual(out.iloc[1], Signal.WAIT)
+        self.assertEqual(out.iloc[2], Signal.BUY)
+
+    def test_volume_nan_is_wait(self):
+        """Volume ausente (NaN) também é sem descoberta de preço:
+        WAIT (P-39: volume zero ou ausente)."""
+        df = _df(n=3, ema9=9.0, ema21=10.0, vr=1.0)
+        df["volume"] = [100.0, float("nan"), 100.0]
+        out = generate_signals(df)
+        self.assertEqual(out.iloc[0], Signal.SELL)
+        self.assertEqual(out.iloc[1], Signal.WAIT)
+        self.assertEqual(out.iloc[2], Signal.SELL)
+
+    def test_normal_sell_still_fires(self):
+        """Guarda contra bloqueio excessivo: volume válido e
+        downtrend continuam gerando SELL."""
+        df = _df(ema9=9.0, ema21=10.0, vr=1.0)
+        df["volume"] = [100.0] * 10
+        out = generate_signals(df)
+        self.assertTrue((out == Signal.SELL).all())
+
     def test_wait_on_nan(self):
         df = _df()
         df.loc[0, "rsi14"] = None

@@ -20,6 +20,7 @@ from core.governance import (  # noqa: E402
     authorize,
     guard_abertura_holdout,
     guard_ativacao_risco,
+    guard_experimento,
     guard_fase,
     guard_operacao_real,
     require,
@@ -125,6 +126,88 @@ class TestGovernanceAtlas5(unittest.TestCase):
             "fase", "mudanca_estado_estrategia", "nova_versao",
             "mudanca_estado_hipotese", "experimento", "abertura_holdout",
             "ativacao_risco", "operacao_real"})
+
+
+class TestGuardExperimento(unittest.TestCase):
+    """G1 / I-25 (P-11): o gate de experimento, sem exceção.
+
+    ``guard_experimento`` é a imposição do escopo ``experimento``
+    no caminho de gravação: sem ApprovalRecord aprovado com o
+    escopo exato E o vínculo à hipótese, a gravação é recusada
+    (fail-closed) e a tentativa negada é registrada. A fiação
+    deste gate em ``learning/lab.py::run_experiment`` e
+    ``learning/engine.py::learn()`` é trabalho dos donos desses
+    arquivos (W2-C / W2-B) — ver a docstring do gate.
+    """
+
+    def setUp(self):
+        self.mem, self.tmp = make_memory(self)
+        self.hyp = "b1b91b0a-95af-445f-9b27-e1b5af426758"
+
+    def test_sem_aprovacao_recusado_e_negacao_registrada(self):
+        with self.assertRaises(PermissionError) as ctx:
+            guard_experimento(self.mem, "Kaua",
+                              hypothesis_id=self.hyp)
+        self.assertIn("experimento", str(ctx.exception))
+        rows = self.mem.fetch_all("approvals")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["scope"], "experimento")
+        self.assertEqual(rows[0]["decision"], "rejeitado")
+        self.assertEqual(rows[0]["decided_by"], "governanca")
+
+    def test_com_aprovacao_vinculada_permite(self):
+        authorize(self.mem, "experimento", "Kaua", "Atlas",
+                  evidence_refs=("pre-registro",),
+                  action_id=f"experimento:{self.hyp}")
+        self.assertTrue(guard_experimento(
+            self.mem, "Kaua", hypothesis_id=self.hyp))
+
+    def test_aprovacao_de_outra_hipotese_nao_autoriza(self):
+        authorize(self.mem, "experimento", "Kaua", "Atlas",
+                  evidence_refs=("pre-registro",),
+                  action_id="experimento:outra-hipotese")
+        with self.assertRaises(PermissionError):
+            guard_experimento(self.mem, "Kaua",
+                              hypothesis_id=self.hyp)
+
+    def test_aprovacao_generica_sem_vinculo_nao_autoriza(self):
+        # Aprovação de escopo "experimento" sem action_id: não
+        # autoriza nenhuma hipótese (fail-closed; o vínculo é
+        # obrigatório quando a hipótese é declarada).
+        authorize(self.mem, "experimento", "Kaua", "Atlas",
+                  evidence_refs=("pre-registro",))
+        with self.assertRaises(PermissionError):
+            guard_experimento(self.mem, "Kaua",
+                              hypothesis_id=self.hyp)
+
+    def test_aprovacao_rejeitada_nao_autoriza(self):
+        authorize(self.mem, "experimento", "Kaua", "Atlas",
+                  decision="rejeitado",
+                  action_id=f"experimento:{self.hyp}")
+        with self.assertRaises(PermissionError):
+            guard_experimento(self.mem, "Kaua",
+                              hypothesis_id=self.hyp)
+
+    def test_aprovacao_de_fase_nao_autoriza_experimento(self):
+        # Não-transitividade (P-11): aprovar a fase não autoriza
+        # gravar experimento.
+        authorize(self.mem, "fase", "Kaua", "Atlas",
+                  evidence_refs=("Fase 3",), phase_id="Fase 3")
+        with self.assertRaises(PermissionError):
+            guard_experimento(self.mem, "Kaua",
+                              hypothesis_id=self.hyp)
+
+    def test_sem_hipotese_exige_so_o_escopo(self):
+        # Pré-checagem fraca (como guard_abertura_holdout sem
+        # candidato): sem hipótese declarada, só o escopo é
+        # verificado. O caminho de gravação sempre declara a
+        # hipótese — esta forma nunca autoriza uma gravação.
+        authorize(self.mem, "experimento", "Kaua", "Atlas",
+                  evidence_refs=("pre-registro",))
+        self.assertTrue(guard_experimento(self.mem, "Kaua"))
+        with self.assertRaises(PermissionError):
+            guard_experimento(self.mem, "Kaua",
+                              hypothesis_id=self.hyp)
 
 
 if __name__ == "__main__":

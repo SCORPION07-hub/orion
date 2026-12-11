@@ -8,10 +8,21 @@ Especificação (Atlas, EXP-0):
 - Relatar IC de 90%.
 - Para aprovação futura, o limite inferior precisa ser maior que zero.
 - Registrar método, semente e quantidade de meses.
-- Mínimo de 12 meses completos (correção pós-auditoria do Loide,
-  autorizada pelo Atlas): com poucos meses o IC colapsa no valor
-  observado e o critério "limite inferior > 0" passaria
-  trivialmente. Abaixo de 12 meses, erro explícito.
+- Mínimo de 12 meses distintos com ao menos 1 trade cada
+  (correção pós-auditoria do Loide, autorizada pelo Atlas):
+  com poucos meses o IC colapsa no valor observado e o critério
+  "limite inferior > 0" passaria trivialmente. Abaixo de 12 meses,
+  erro explícito.
+
+NMONTHS (Wave 3): "meses completos" aqui NÃO significa mês de
+calendário completo (todos os dias presentes) — nenhum critério
+exige isso, e seria inexigível para séries que começam no meio
+do mês. "Completo" refere-se à unidade de reamostragem: cada mês
+sorteado entra INTEIRO (com todos os seus trades), nunca fatiado.
+O que o código conta — e o que o critério R3 (E7/P-19) exige —
+são 12 meses DISTINTOS com ao menos 1 trade cada
+(``n_months = len(meses distintos)``; o seletor usa o mesmo
+``n_months`` em ``FWD_MIN_MONTHS = 12``).
 
 IMPORTANTE: o bootstrap de estratégias não é executado na EXP-0.
 Este módulo só prepara a especificação e o teste técnico com dados
@@ -47,9 +58,10 @@ def block_bootstrap_expectancy(trade_returns, entry_months,
     n_months = len(month_names)
     if n_months < MIN_MONTHS:
         raise ValueError(
-            f"Bootstrap exige ao menos {MIN_MONTHS} meses completos "
-            f"(recebidos {n_months}) — com poucos meses o IC colapsa e "
-            f"o critério 'limite inferior > 0' passa trivialmente")
+            f"Bootstrap exige ao menos {MIN_MONTHS} meses distintos "
+            f"com ao menos 1 trade cada (recebidos {n_months}) — com "
+            f"poucos meses o IC colapsa e o critério "
+            f"'limite inferior > 0' passa trivialmente")
     rng = random.Random(seed)
     estimates = []
     for _ in range(int(n_resamples)):

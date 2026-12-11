@@ -88,11 +88,12 @@ class TestEvaluateOne(unittest.TestCase):
             d2 = df.copy()
             d2["signal"] = fn(d2)
             ev = evaluate_strategy(d2, 10000.0, fee_pct=0.001,
-                                   slippage_bps=5)
+                                   slippage_bps=5, warm_up=0)
             full = compute_metrics(ev["full"], ppy)
             wf = walk_forward(d2, train_size=train, test_size=test,
                               initial_capital=10000.0, fee_pct=0.001,
-                              slippage_bps=5, periods_per_year=ppy)
+                              slippage_bps=5, periods_per_year=ppy,
+                              warm_up=0)
             got = res["strategies"][name]
             self.assertEqual(got["full"]["total_return"],
                              full["total_return"])

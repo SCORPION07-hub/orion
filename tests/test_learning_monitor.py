@@ -136,18 +136,28 @@ class TestSnapshotPerformance(unittest.TestCase):
         self.assertEqual(snap.expectancy, -0.01)
         self.assertEqual(snap.n_trades, 55)
 
-    def test_sem_avaliacao_snapshot_zerado(self):
-        snap = snapshot_performance(
-            self.mem, "trend_rsi", "v1.0.0", "BTC", "1h",
-            "desenvolvimento")
-        self.assertEqual(snap.n_trades, 0)
-        self.assertIsNone(snap.total_return)
-        self.assertIsNone(snap.profit_factor)
-        self.assertIsNone(snap.expectancy)
-        self.assertEqual(snap.max_drawdown, 0.0)
-        self.assertIsNone(snap.calmar)
-        self.assertIsNotNone(snap.snapshot_id)
-        self.assertIsNotNone(snap.created_at)
+    def test_sem_avaliacao_recusa_sem_inventar_drawdown(self):
+        # I-03 / MON-1: sem avaliação registrada não há drawdown
+        # medido — inventar max_drawdown=0.0 é fabricar dado. A
+        # gravação é recusada (fail-closed) e nada é escrito.
+        with self.assertRaises(ValueError) as ctx:
+            snapshot_performance(
+                self.mem, "trend_rsi", "v1.0.0", "BTC", "1h",
+                "desenvolvimento")
+        self.assertIn("sem avaliação", str(ctx.exception))
+        self.assertIn("max_drawdown", str(ctx.exception))
+        self.assertEqual(self.mem.count("performance"), 0)
+
+    def test_sem_avaliacao_outra_combinacao_tambem_recusa(self):
+        # A recusa vale por combinação: avaliação de BTC não
+        # autoriza snapshot de ETH.
+        self.mem.append_evaluation(_evaluation(
+            "ev-1", NOW, expectancy=0.02))
+        with self.assertRaises(ValueError):
+            snapshot_performance(
+                self.mem, "trend_rsi", "v1.0.0", "ETH", "1h",
+                "desenvolvimento")
+        self.assertEqual(self.mem.count("performance"), 0)
 
     def test_snapshot_gravado_e_integridade_ok(self):
         self.mem.append_evaluation(_evaluation("ev-1", NOW))
@@ -165,11 +175,13 @@ class TestSnapshotPerformance(unittest.TestCase):
     def test_outra_combinacao_nao_contamina(self):
         self.mem.append_evaluation(_evaluation(
             "ev-1", NOW, expectancy=0.02))
-        snap = snapshot_performance(
-            self.mem, "trend_rsi", "v1.0.0", "ETH", "1h",
-            "desenvolvimento")
-        self.assertEqual(snap.n_trades, 0)
-        self.assertIsNone(snap.expectancy)
+        # Sem avaliação de ETH, o snapshot de ETH é recusado
+        # (I-03) em vez de herdar/inventar os números de BTC.
+        with self.assertRaises(ValueError):
+            snapshot_performance(
+                self.mem, "trend_rsi", "v1.0.0", "ETH", "1h",
+                "desenvolvimento")
+        self.assertEqual(self.mem.count("performance"), 0)
 
 
 class TestDetectDegradation(unittest.TestCase):
@@ -238,6 +250,19 @@ class TestDetectDegradation(unittest.TestCase):
         result = detect_degradation(
             _snapshot(expectancy=None, profit_factor=None),
             _snapshot(expectancy=-0.01, profit_factor=0.9))
+        self.assertEqual(result["severity"], "nenhuma")
+
+    def test_drawdown_none_nao_gera_alerta(self):
+        # I-03: drawdown ausente (None) é "sem informação" — nunca
+        # alerta sozinho e nunca é lido como 0.0.
+        result = detect_degradation(
+            _snapshot(max_drawdown=0.10),
+            _snapshot(max_drawdown=None))
+        self.assertEqual(result["severity"], "nenhuma")
+        self.assertFalse(result["degraded"])
+        result = detect_degradation(
+            _snapshot(max_drawdown=None),
+            _snapshot(max_drawdown=0.25))
         self.assertEqual(result["severity"], "nenhuma")
 
 
@@ -336,11 +361,29 @@ class TestWriteMonitoringReport(unittest.TestCase):
         self.assertEqual(counts["evaluations"], 1)
         self.assertEqual(counts["performance"], 1)
         self.assertEqual(counts["strategy_versions"], 1)
-        self.assertEqual(len(counts), 15)
+        # 16 tabelas append-only: as 15 originais + family_ledger
+        # (U17, Fase 3 Etapa 2).
+        self.assertEqual(len(counts), 16)
+        self.assertEqual(counts["family_ledger"], 0)
         integrity = data["sections"]["integridade"]
         self.assertEqual(integrity["verdict"], "ok")
         self.assertTrue(integrity["chain_ok"])
         self.assertGreaterEqual(integrity["rows_checked"], 2)
+
+    def test_limiares_marcados_como_provisorios(self):
+        # P-45: os limiares de §4.6.2 são provisórios e saem
+        # declarados como tais no relatório.
+        self.mem.append_evaluation(_evaluation("ev-1", NOW))
+        snapshot_performance(self.mem, "trend_rsi", "v1.0.0", "BTC",
+                             "1h", "desenvolvimento")
+        json_path = write_monitoring_report(self.mem,
+                                            output_dir=self.reports_dir)
+        data = json.loads(Path(json_path).read_text(encoding="utf-8"))
+        limiares = data["sections"]["limiares"]
+        self.assertTrue(limiares["provisorios"])
+        self.assertIn("P-45", limiares["origem"])
+        self.assertEqual(limiares["critica_drawdown_pp"], 0.10)
+        self.assertEqual(limiares["atencao_queda_expectancia"], 0.50)
 
     def test_segunda_chamada_no_mesmo_segundo_nao_sobrescreve(self):
         json_path_1 = write_monitoring_report(

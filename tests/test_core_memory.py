@@ -169,12 +169,32 @@ class TestAppendAndChain(unittest.TestCase):
         self.assertEqual(report.mismatches, ())
 
     def test_verify_persists_report(self):
+        """M-24 (D-X22): por padrão a verificação NÃO persiste o
+        relatório; só persiste com ``persist=True`` explícito —
+        exceto com veredito ``"falha"``, que persiste mesmo sem
+        ``persist=True`` (trilha de auditoria do travamento em
+        somente-leitura)."""
         self.mem.append_approval(_approval())
+        # Default: não persiste.
         report = self.mem.verify_integrity()
+        self.assertEqual(report.verdict, "ok")
+        self.assertEqual(self.mem.fetch_all("integrity_reports"), [])
+        # Explícito: persiste.
+        report = self.mem.verify_integrity(persist=True)
         rows = self.mem.fetch_all("integrity_reports")
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["report_id"], report.report_id)
         self.assertEqual(rows[0]["verdict"], "ok")
+        # Veredito "falha" persiste mesmo sem persist=True.
+        _drop_triggers(self.mem)
+        self.mem._conn.execute(
+            "UPDATE approvals SET scope='operacao_real' WHERE seq=1")
+        report = self.mem.verify_integrity()
+        self.assertEqual(report.verdict, "falha")
+        rows = self.mem.fetch_all("integrity_reports")
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1]["report_id"], report.report_id)
+        self.assertEqual(rows[1]["verdict"], "falha")
 
 
 class TestIntegrityAtlas1(unittest.TestCase):
@@ -286,7 +306,7 @@ class TestIntegrityAtlas1(unittest.TestCase):
     def test_next_verification_covers_previous_report(self):
         """Observação do Atlas: a linha do relatório é conferida na
         verificação SEGUINTE, não na que o persistiu."""
-        self.mem.verify_integrity()  # persiste o relatório nº 1
+        self.mem.verify_integrity(persist=True)  # persiste o relatório nº 1
         _drop_triggers(self.mem)
         self.mem._conn.execute(
             "UPDATE integrity_reports SET rows_checked=999 WHERE seq=1")

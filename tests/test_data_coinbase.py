@@ -8,7 +8,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from data import coinbase
-from data.errors import InvalidSymbol, RateLimited, SourceUnavailable
+from data.errors import InvalidSymbol, SourceUnavailable
 
 
 class FakeResp:

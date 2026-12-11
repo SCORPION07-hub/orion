@@ -2,7 +2,7 @@
 import json
 import sys
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -204,6 +204,182 @@ class TestSaveLoad(unittest.TestCase):
                     "brapi", "PETR4", "1d")
                 self.assertEqual(len(loaded), 2)
                 self.assertEqual(loaded_manifest["symbol"], "PETR4")
+
+
+# ---------------------------------------------------------------------------
+# Wave 2a — Q1/I-20 (P-39): volume zero vai para a quarentena, nunca para o
+# backtest sem registro. T1/I-21: manifesto persistido com proveniência.
+# I-54/E4: 4 janelas exigem n >= 1.000 linhas; recusa fail-closed.
+# Testes escritos ANTES da correção (red-green).
+# ---------------------------------------------------------------------------
+
+def _df_zero_volume():
+    """6 candles 1h; volume 0 nas linhas 1 e 4, NaN na linha 5."""
+    base = pd.date_range("2026-12-01", periods=6, freq="1h", tz="UTC")
+    return pd.DataFrame({
+        "timestamp": list(base),
+        "symbol": ["BTC"] * 6,
+        "open": [100.0, 101.0, 102.0, 103.0, 104.0, 105.0],
+        "high": [101.0, 102.0, 103.0, 104.0, 105.0, 106.0],
+        "low": [99.0, 100.0, 101.0, 102.0, 103.0, 104.0],
+        "close": [100.5, 101.5, 102.5, 103.5, 104.5, 105.5],
+        "volume": [10.0, 0.0, 10.0, 10.0, 0.0, float("nan")],
+        "source": ["coinbase"] * 6,
+    })
+
+
+class TestZeroVolumeQuarantine(unittest.TestCase):
+    def test_validate_counts_zero_volume(self):
+        q = history.validate_history(_df_zero_volume(), 3600, market="crypto")
+        self.assertEqual(q["dropped_zero_volume"], 2)
+        self.assertEqual(q["zero_volume_timestamps"], [
+            "2026-12-01T01:00:00+00:00", "2026-12-01T04:00:00+00:00"])
+        self.assertEqual(q["missing_volume"], 1)
+
+    def test_clean_history_drops_zero_volume_rows(self):
+        now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+        out, q = history.clean_history(_df_zero_volume(), 3600,
+                                       market="crypto", now=now)
+        # 6 brutas - 2 volume zero = 4 limpas; a de volume NaN fica,
+        # contada como missing (o backtest a põe em quarentena).
+        self.assertEqual(len(out), 4)
+        self.assertEqual(q["rows_clean"], 4)
+        self.assertNotIn(pd.Timestamp("2026-12-01 01:00", tz="UTC"),
+                         list(out["timestamp"]))
+        self.assertNotIn(pd.Timestamp("2026-12-01 04:00", tz="UTC"),
+                         list(out["timestamp"]))
+        self.assertEqual(q["quarantine"]["zero_volume"]["n"], 2)
+        self.assertEqual(q["quarantine"]["missing_volume"]["n"], 1)
+
+    def test_save_load_manifest_records_quarantine(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(history, "HISTORY_DIR", Path(tmp)):
+                now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+                clean, quality = history.clean_history(
+                    _df_zero_volume(), 3600, market="crypto", now=now)
+                _, manifest_path = history.save_history(
+                    clean, "coinbase", "BTC", "1h", quality,
+                    history.PROVENTOS_NA, granularity_seconds=3600)
+                manifest = json.loads(manifest_path.read_text())
+                self.assertEqual(
+                    manifest["quarantine"]["zero_volume"]["n"], 2)
+                self.assertEqual(
+                    manifest["quarantine"]["zero_volume"]["timestamps"], [
+                        "2026-12-01T01:00:00+00:00",
+                        "2026-12-01T04:00:00+00:00"])
+                self.assertEqual(manifest["rows"], 4)
+
+
+class TestManifestPersistence(unittest.TestCase):
+    def test_save_history_manifest_has_provenance(self):
+        import hashlib
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(history, "HISTORY_DIR", Path(tmp)):
+                df = _candles("2026-12-01", "2026-12-03", 86400,
+                              "PETR4", "brapi")
+                quality = history.validate_history(df, 86400, market="stock")
+                csv_path, manifest_path = history.save_history(
+                    df, "brapi", "PETR4", "1d", quality,
+                    history.PROVENTOS_PRICE_ONLY, granularity_seconds=86400)
+                manifest = json.loads(manifest_path.read_text())
+                # Origem e horário de cada cotação: fonte única por
+                # arquivo + timestamp por linha; hash do arquivo.
+                self.assertEqual(manifest["manifest_schema_version"], 2)
+                self.assertEqual(
+                    manifest["data_sha256"],
+                    hashlib.sha256(csv_path.read_bytes()).hexdigest())
+                self.assertEqual(manifest["quotes"]["origin_source"], "brapi")
+                self.assertEqual(manifest["quotes"]["count"], 2)
+                # P-40: tratamento de proventos e com o que NÃO comparar.
+                self.assertEqual(
+                    manifest["comparability"]["proventos"], "price_only")
+                self.assertIn("adjusted", manifest["comparability"]
+                              ["incomparable_with_proventos"])
+                self.assertIn("n/a", manifest["comparability"]
+                              ["incomparable_with_proventos"])
+
+    def test_manifest_fingerprint_deterministic(self):
+        m = {"symbol": "PETR4", "timeframe": "1d", "rows": 496,
+             "proventos": "price_only"}
+        self.assertEqual(history.manifest_fingerprint(m),
+                         history.manifest_fingerprint(dict(m)))
+        m2 = dict(m, rows=497)
+        self.assertNotEqual(history.manifest_fingerprint(m),
+                            history.manifest_fingerprint(m2))
+
+    def test_check_manifests_comparable_refuses_proventos_mismatch(self):
+        a = {"symbol": "PETR4", "timeframe": "1d",
+             "proventos": "price_only"}
+        b = {"symbol": "PETR4", "timeframe": "1d",
+             "proventos": "adjusted"}
+        with self.assertRaisesRegex(ValueError, "proventos"):
+            history.check_manifests_comparable(a, b)
+
+    def test_check_manifests_comparable_refuses_symbol_timeframe(self):
+        a = {"symbol": "PETR4", "timeframe": "1d",
+             "proventos": "price_only"}
+        with self.assertRaisesRegex(ValueError, "símbolo|symbol"):
+            history.check_manifests_comparable(
+                a, dict(a, symbol="VALE3"))
+        with self.assertRaisesRegex(ValueError, "timeframe"):
+            history.check_manifests_comparable(
+                a, dict(a, timeframe="1h"))
+
+    def test_check_manifests_comparable_accepts_same_treatment(self):
+        a = {"symbol": "PETR4", "timeframe": "1d",
+             "proventos": "price_only", "source": "brapi"}
+        b = dict(a, source="brapi")
+        self.assertTrue(history.check_manifests_comparable(a, b))
+
+
+class TestWalkforwardFeasibility(unittest.TestCase):
+    def test_rows_needed_for_four_windows_1d(self):
+        # E4: 4 janelas 1d (250/125) com warm-up 250 exigem 1.000 linhas.
+        self.assertEqual(
+            history.walkforward_rows_needed(4, "1d", warm_up=250), 1000)
+        self.assertEqual(
+            history.walkforward_rows_needed(4, "1d", warm_up=0), 750)
+
+    def test_windows_available_measured_series(self):
+        # Números medidos nas séries 2y do repositório (10/12/2026).
+        self.assertEqual(
+            history.walkforward_windows_available(496, "1d", warm_up=0), 1)
+        self.assertEqual(
+            history.walkforward_windows_available(496, "1d", warm_up=250), 0)
+        self.assertEqual(
+            history.walkforward_windows_available(729, "1d", warm_up=0), 3)
+        self.assertEqual(
+            history.walkforward_windows_available(1000, "1d", warm_up=250), 4)
+
+    def test_require_refuses_b3_1d(self):
+        # PETR4/VALE3 1d têm 496 linhas: 1 janela (warm-up 0) — recusa,
+        # nunca afrouxa o mínimo de 4 janelas (P-17/SEL-1).
+        with self.assertRaisesRegex(ValueError, "4 janelas"):
+            history.require_walkforward_windows(
+                496, "1d", symbol="PETR4", warm_up=250)
+
+    def test_require_accepts_enough_rows(self):
+        self.assertEqual(
+            history.require_walkforward_windows(
+                1000, "1d", warm_up=250), 4)
+
+    def test_save_history_manifest_records_walkforward(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(history, "HISTORY_DIR", Path(tmp)):
+                df = _candles("2026-12-01", "2026-12-03", 86400,
+                              "PETR4", "brapi")
+                quality = history.validate_history(df, 86400, market="stock")
+                _, manifest_path = history.save_history(
+                    df, "brapi", "PETR4", "1d", quality,
+                    history.PROVENTOS_PRICE_ONLY, granularity_seconds=86400)
+                manifest = json.loads(manifest_path.read_text())
+                wf = manifest["walkforward"]
+                self.assertEqual(wf["windows_available"], 0)
+                self.assertEqual(wf["rows_needed_for_4_windows"], 1000)
+                self.assertFalse(wf["meets_min_windows"])
 
 
 if __name__ == "__main__":

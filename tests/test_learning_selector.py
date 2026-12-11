@@ -29,14 +29,21 @@ from core.contracts import (  # noqa: E402
     ExperimentRecord,
     MarketContext,
     Metrics,
-    StrategyState,
     StrategyVersion,
     TradeRecord,
 )
 from core.governance import authorize  # noqa: E402
-from core.library import change_state, current_state, register_version  # noqa: E402
+from core.library import change_state, register_version  # noqa: E402
 from core.memory import Memory  # noqa: E402
-from learning.selector import check_criteria, evidence_table, recommend  # noqa: E402
+from learning.selector import (  # noqa: E402
+    check_criteria,
+    check_criteria_forward,
+    evidence_table,
+    forward_decision_summary,
+    recommend,
+    verdict_of,
+    wf_min_approvals,
+)
 
 NOW = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
 COSTS = Costs(fee_pct=0.001, slippage_bps=5.0)
@@ -354,15 +361,33 @@ class TestEvidenceTable(unittest.TestCase):
         self.assertIsNone(indef["profit_factor"])
         self.assertIsNone(indef["win_rate"])
 
-    def test_linhas_de_regime_herdam_evidencia_global(self):
+    def test_linhas_de_regime_nao_herdam_evidencia_global(self):
+        """SEL-MIX (I-40): a linha de regime NÃO herda IC/R1/WF/
+        drawdown globais — esses campos são None na célula, com
+        marcadores de escopo. O que a célula tem de próprio
+        (n_trades, expectancy, PF, win_rate) continua calculado
+        dos trades; fee_pct e evaluation_id são metadados da
+        avaliação de origem e permanecem."""
         table = evidence_table(self.mem, "BTC", "1h")
         tend = next(r for r in table if r["regime"] == "tendencia")
-        self.assertEqual(tend["r1_pvalue"], 0.001)
-        self.assertEqual(tend["bootstrap_ci_low"], 0.001)
-        self.assertEqual(tend["family_m"], 14)
-        self.assertEqual(tend["wf_windows"], 6)
-        self.assertEqual(tend["wf_windows_pf_gt_1"], 5)
+        self.assertIsNone(tend["r1_pvalue"])
+        self.assertIsNone(tend["bootstrap_ci_low"])
+        self.assertIsNone(tend["bootstrap_ci_high"])
+        self.assertIsNone(tend["family_m"])
+        self.assertIsNone(tend["wf_windows"])
+        self.assertIsNone(tend["wf_windows_pf_gt_1"])
+        self.assertIsNone(tend["max_drawdown"])
+        self.assertEqual(tend["r1_scope"], "n/a por célula")
+        self.assertEqual(tend["bootstrap_scope"],
+                         "sem IC próprio da célula")
+        self.assertEqual(tend["wf_scope"],
+                         "global — não aplicável à célula")
+        self.assertEqual(tend["fee_pct"], 0.001)
         self.assertEqual(tend["evaluation_id"], self.ev.evaluation_id)
+        # E a consequência decisória: check_criteria na célula
+        # não aprova com números que não são dela.
+        self.assertEqual(check_criteria(tend)["veredicto"],
+                         "sem_evidencia")
 
     def test_latest_wins(self):
         # Segunda avaliação, mais recente, com números diferentes:
@@ -546,3 +571,259 @@ class TestRecommendRegime(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------------------
+# Fase 3, Etapa 1, W1-B2 — SEL-1 (P-17, opção b2), PF-inf (P-19),
+# SEL-2 (P-18), COST-1/A6 (P-27) e guarda BIN-1 (P-26).
+# ---------------------------------------------------------------------------
+
+def _forward_cell(**overrides):
+    """Célula forward que passa em todos os A1–A12 (F3, 12m).
+
+    Campos forward (SEL-2): ``n_months``/``months_span`` (A2, E9),
+    ``profit_factor_stress`` (A6, por mercado — E5),
+    ``blocks_pf_gt_1``/``blocks_evaluated`` (A8/R4, E7),
+    ``regime_cells`` (A11, conjuntivo — E6),
+    ``outperformance_diluted`` (A10, benchmark bruto — E17),
+    ``r1_pvalue``/``family_m``/``milestone`` (A7).
+    """
+    cell = {
+        "strategy_name": "ficticia", "strategy_version": "v1.0.0",
+        "symbol": "BTC", "timeframe": "1h", "regime": None,
+        "n_trades": 40, "expectancy": 0.005, "profit_factor": 1.50,
+        "profit_factor_stress": 1.30, "win_rate": 0.55,
+        "max_drawdown": 0.10, "r1_pvalue": 0.0001, "family_m": 15,
+        "milestone": "12m",
+        "bootstrap_ci_low": 0.001, "bootstrap_ci_high": 0.009,
+        "n_months": 12, "months_span": 12,
+        "blocks_pf_gt_1": 4, "blocks_evaluated": 4,
+        "regime_cells": [
+            {"regime": "tendencia", "n_trades": 20,
+             "expectancy": 0.006},
+            {"regime": "consolidacao", "n_trades": 15,
+             "expectancy": 0.004},
+        ],
+        "outperformance_diluted": 0.02, "fee_pct": 0.001,
+        "evaluation_id": "ev-1",
+    }
+    cell.update(overrides)
+    return cell
+
+
+class TestSel1WalkForward(unittest.TestCase):
+    def test_wf_criterio_satisfazivel_segmento_4y(self):
+        """14/14 janelas passam (P-17 b2: 10/14 já bastam)."""
+        for aprovadas in (10, 12, 14):
+            cell = _good_cell(wf_windows=14,
+                              wf_windows_pf_gt_1=aprovadas)
+            result = check_criteria(cell)
+            self.assertTrue(result["criterios"]["walk_forward"],
+                            f"W=14 A={aprovadas} deveria passar")
+        self.assertEqual(wf_min_approvals(14), 10)
+
+    def test_wf_1d_4_anos_aplicavel(self):
+        """1d de 4 anos (W=4–7) passam a ser avaliáveis (E4)."""
+        for windows, aprovadas in ((4, 3), (5, 4), (6, 4), (7, 5)):
+            cell = _good_cell(wf_windows=windows,
+                              wf_windows_pf_gt_1=aprovadas)
+            self.assertTrue(
+                check_criteria(cell)["criterios"]["walk_forward"],
+                f"W={windows} A={aprovadas} deveria passar")
+
+    def test_wf_falha_fechada_sem_janelas(self):
+        """Sem janelas (ou W<4) o critério falha fechado — nunca aprova."""
+        for windows, aprovadas in ((None, None), (0, 0),
+                                   (2, 2), (3, 3)):
+            cell = _good_cell(wf_windows=windows,
+                              wf_windows_pf_gt_1=aprovadas)
+            self.assertFalse(
+                check_criteria(cell)["criterios"]["walk_forward"],
+                f"W={windows} não deveria passar")
+            self.assertEqual(
+                check_criteria(cell)["veredicto"], "sem_evidencia")
+
+    def test_wf_fracao_minima_respeitada(self):
+        """A fração 2/3 é respeitada (ceil); 9/14 não passa."""
+        cell = _good_cell(wf_windows=14, wf_windows_pf_gt_1=9)
+        self.assertFalse(
+            check_criteria(cell)["criterios"]["walk_forward"])
+
+
+class TestPfInf(unittest.TestCase):
+    def test_pf_inf_nao_passa_sozinho(self):
+        """PF inf com n pequeno não passa o critério 2 sozinho (P-19)."""
+        cell = _good_cell(profit_factor=float("inf"), n_trades=4)
+        result = check_criteria(cell)
+        self.assertFalse(result["criterios"]["profit_factor"])
+        self.assertTrue(any("ausência de perdas" in m
+                            for m in result["motivos"]))
+
+    def test_pf_inf_com_amostra_passa(self):
+        """PF inf com n >= 30 passa, com registro explícito de
+        'sem perdas observadas' nos motivos."""
+        cell = _good_cell(profit_factor=float("inf"), n_trades=40)
+        result = check_criteria(cell)
+        self.assertTrue(result["criterios"]["profit_factor"])
+        self.assertTrue(any("sem perdas observadas" in m
+                            for m in result["motivos"]))
+
+    def test_pf_finito_corte_inalterado(self):
+        """PF finito continua com o corte 1,2."""
+        self.assertFalse(check_criteria(
+            _good_cell(profit_factor=1.19))["criterios"]["profit_factor"])
+        self.assertTrue(check_criteria(
+            _good_cell(profit_factor=1.21))["criterios"]["profit_factor"])
+        self.assertFalse(check_criteria(
+            _good_cell(profit_factor=None))["criterios"]["profit_factor"])
+
+
+class TestSel2Forward(unittest.TestCase):
+    def test_forward_aprova_todos_a(self):
+        result = check_criteria_forward(_forward_cell(), "F3")
+        self.assertEqual(result["veredicto"], "aprovar")
+        self.assertTrue(all(result["criterios"][f"A{i}"] is True
+                            for i in range(1, 13)))
+        self.assertTrue(all(result["criterios"][f"R{i}"] is False
+                            for i in range(1, 5)))
+
+    def test_forward_reprova_r1_ic_negativo(self):
+        cell = _forward_cell(bootstrap_ci_low=-0.009,
+                             bootstrap_ci_high=-0.001)
+        result = check_criteria_forward(cell, "F3")
+        self.assertEqual(result["veredicto"], "reprovar")
+        self.assertTrue(result["criterios"]["R1"])
+        self.assertTrue(any("R1" in m for m in result["motivos"]))
+
+    def test_forward_reprova_r2_pf_baixo(self):
+        result = check_criteria_forward(
+            _forward_cell(profit_factor=0.7), "F3")
+        self.assertEqual(result["veredicto"], "reprovar")
+        self.assertTrue(result["criterios"]["R2"])
+
+    def test_forward_reprova_r3_drawdown(self):
+        result = check_criteria_forward(
+            _forward_cell(max_drawdown=0.55), "F3")
+        self.assertEqual(result["veredicto"], "reprovar")
+        self.assertTrue(result["criterios"]["R3"])
+
+    def test_forward_r3_exige_n_months(self):
+        """E7: R3 sem 12 meses não reprova (inconclusivo)."""
+        result = check_criteria_forward(
+            _forward_cell(max_drawdown=0.55, n_months=6), "F3")
+        self.assertEqual(result["veredicto"], "inconclusivo")
+        self.assertFalse(result["criterios"]["R3"])
+
+    def test_forward_reprova_r4_falha_blocos(self):
+        result = check_criteria_forward(
+            _forward_cell(blocks_pf_gt_1=0, expectancy=-0.002), "F3")
+        self.assertEqual(result["veredicto"], "reprovar")
+        self.assertTrue(result["criterios"]["R4"])
+
+    def test_forward_r4_exige_blocos_avaliados(self):
+        """E7: R4 com só 2 blocos avaliados é inconclusivo, nunca reprova."""
+        result = check_criteria_forward(
+            _forward_cell(blocks_pf_gt_1=0, blocks_evaluated=2,
+                          expectancy=-0.002), "F3")
+        self.assertEqual(result["veredicto"], "inconclusivo")
+        self.assertIsNone(result["criterios"]["R4"])
+
+    def test_forward_inconclusivo_em_duvida(self):
+        """F2 com R1 preenchido, IC cruzando zero e IC ausente:
+        inconclusivo, nunca reprovar (fail-closed nos dois sentidos)."""
+        r1_f2 = check_criteria_forward(
+            _forward_cell(bootstrap_ci_low=-0.009,
+                          bootstrap_ci_high=-0.001), "F2")
+        self.assertEqual(r1_f2["veredicto"], "inconclusivo")
+        ic_zero = check_criteria_forward(
+            _forward_cell(bootstrap_ci_low=-0.001,
+                          bootstrap_ci_high=0.009), "F3")
+        self.assertEqual(ic_zero["veredicto"], "inconclusivo")
+        self.assertFalse(ic_zero["criterios"]["R1"])
+        sem_ic = check_criteria_forward(
+            _forward_cell(bootstrap_ci_low=None,
+                          bootstrap_ci_high=None), "F3")
+        self.assertEqual(sem_ic["veredicto"], "inconclusivo")
+        self.assertIsNone(sem_ic["criterios"]["R1"])
+
+    def test_forward_a2_meses_esparsos(self):
+        """E9: 12 meses esparsos (span 48) não passam A2."""
+        result = check_criteria_forward(
+            _forward_cell(n_months=12, months_span=48), "F3")
+        self.assertFalse(result["criterios"]["A2"])
+        self.assertEqual(result["veredicto"], "inconclusivo")
+
+    def test_forward_a2_sem_span_inconclusivo(self):
+        """A2 sem cobertura conhecida é None (fail-closed)."""
+        cell = _forward_cell()
+        del cell["months_span"]
+        result = check_criteria_forward(cell, "F3")
+        self.assertIsNone(result["criterios"]["A2"])
+        self.assertEqual(result["veredicto"], "inconclusivo")
+
+    def test_forward_a11_conjuntivo(self):
+        """E6: A11 conjuntivo — 1 regime só não aprova e não há
+        'aprovação restrita'."""
+        cell = _forward_cell(regime_cells=[
+            {"regime": "tendencia", "n_trades": 30,
+             "expectancy": 0.006}])
+        result = check_criteria_forward(cell, "F3")
+        self.assertFalse(result["criterios"]["A11"])
+        self.assertEqual(result["veredicto"], "inconclusivo")
+
+    def test_a6_sem_custos_estresse_falha_fechado(self):
+        """Sem linha de sensibilidade, A6 é None e nada é aprovado."""
+        cell = _forward_cell()
+        del cell["profit_factor_stress"]
+        result = check_criteria_forward(cell, "F3")
+        self.assertIsNone(result["criterios"]["A6"])
+        self.assertEqual(result["veredicto"], "inconclusivo")
+
+    def test_a6_por_mercado(self):
+        """E5: A6 usa o PF estressado por mercado; PF estressado <= 1
+        reprova A6 (e o veredito)."""
+        result = check_criteria_forward(
+            _forward_cell(profit_factor_stress=0.95), "F3")
+        self.assertFalse(result["criterios"]["A6"])
+        self.assertEqual(result["veredicto"], "inconclusivo")
+
+    def test_reprovar_mapeado_sem_mudar_c6(self):
+        """P-18: reprovar -> action ficar_de_fora + decision_code
+        REPROVAR; inconclusivo distingue-se pelo acessor único."""
+        reprova = check_criteria_forward(
+            _forward_cell(profit_factor=0.7), "F3")
+        summary = forward_decision_summary(reprova)
+        self.assertEqual(summary["action"], "ficar_de_fora")
+        self.assertEqual(summary["decision"], "reprovar")
+        self.assertEqual(summary["decision_code"], "REPROVAR")
+        self.assertEqual(summary["rejection_criteria"], ["R2"])
+        inconc = check_criteria_forward(
+            _forward_cell(profit_factor=0.7), "F2")
+        summary_inc = forward_decision_summary(inconc)
+        self.assertEqual(summary_inc["action"], "ficar_de_fora")
+        self.assertEqual(summary_inc["decision_code"], "INCONCLUSIVO")
+        self.assertEqual(summary_inc["rejection_criteria"], [])
+        self.assertEqual(verdict_of(summary), "REPROVAR")
+        self.assertEqual(verdict_of(summary_inc), "INCONCLUSIVO")
+
+    def test_verdict_of_fail_closed_sem_marcador(self):
+        """Registro legado sem marcador é lido como INCONCLUSIVO."""
+        self.assertEqual(verdict_of({}), "INCONCLUSIVO")
+        self.assertEqual(verdict_of({"decision_code": "BOGUS"}),
+                         "INCONCLUSIVO")
+        self.assertEqual(
+            verdict_of({"evidence_summary": {"decision": "reprovar"}}),
+            "INCONCLUSIVO")
+
+
+class TestBinomialGuarda(unittest.TestCase):
+    def test_binomial_nunca_decisorio(self):
+        """Nenhum caminho decisório aceita binomial: a célula que o
+        carrega é recusada (fail-closed)."""
+        cell = _good_cell(win_rate_pvalue=0.01)
+        with self.assertRaises(ValueError):
+            check_criteria(cell)
+        fwd = _forward_cell(win_rate_pvalue=0.01)
+        with self.assertRaises(ValueError):
+            check_criteria_forward(fwd, "F3")
+

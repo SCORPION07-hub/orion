@@ -35,8 +35,8 @@ class TestStructure(unittest.TestCase):
     def test_config(self):
         from config import assets, settings
         self.assertEqual(settings.TIMEZONE, "America/Rio_Branco")
-        self.assertEqual(settings.WINDOW_START_HOUR, 11)
-        self.assertEqual(settings.WINDOW_END_HOUR, 17)
+        # M-04: a janela 11h–17h do Analisador BTC v1 foi removida —
+        # nenhum código do ORION a usa; só o fuso permanece aqui.
         self.assertIn("BTC", assets.CRYPTO)
         self.assertIn("PETR4.SA", assets.STOCKS_B3)
         self.assertIn("HGLG11.SA", assets.FIIS)
@@ -57,10 +57,17 @@ class TestStructure(unittest.TestCase):
         active = [l.strip() for l in text.splitlines()
                   if l.strip() and not l.strip().startswith("#")]
         joined = "\n".join(active)
+        # Dependências proibidas (execução/corretora e fontes não
+        # aprovadas) — a intenção do teste é barrar essas, não o
+        # painel somente-leitura aprovado.
         self.assertNotIn("binance", joined)
         self.assertNotIn("ccxt", joined)
-        self.assertNotIn("streamlit", joined)
         self.assertNotIn("yfinance", joined)
+        # D-X1 (10/12/2026): streamlit e plotly são dependências do
+        # painel (Central de Controle Visual, aprovada por Kauã,
+        # commit 4af852c) — admitidas, não proibidas.
+        self.assertIn("streamlit", joined)
+        self.assertIn("plotly", joined)
 
 
 if __name__ == "__main__":
