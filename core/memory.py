@@ -15,6 +15,19 @@ Regras implementadas aqui:
 - Append-only: triggers ``BEFORE UPDATE``/``BEFORE DELETE`` abortam
   em todas as tabelas de fatos. Correção = nova linha com
   ``correction_of`` apontando a original; a original permanece.
+  Modelo de ameaça (M-03, Wave 3/4): os triggers são a barreira
+  contra SQL — qualquer conexão que tente UPDATE/DELETE numa
+  tabela de fatos é recusada (provado em
+  ``tests/test_wave34_infra.py``). Um processo com acesso direto
+  ao ARQUIVO do banco pode derrubar os triggers e reescrever o
+  conteúdo: nenhuma barreira em processo impede isso — um
+  authorizer SQLite é removível pelo próprio processo que o
+  instalou e invisível a outras conexões (prova em
+  ``tests/test_wave34_infra.py::test_authorizer_nao_e_barreira_em_processo``).
+  A proteção nesse nível é permissão de SO: o arquivo do banco
+  (e WAL/SHM) é criado 0600, só o dono lê/escreve. Quem tem acesso
+  ao arquivo como o mesmo usuário do SO pode tudo — e nada no
+  ORION muda isso.
 - Cadeia por tabela, ordenada por ``seq`` (coluna explícita em
   TODAS as tabelas append-only, inclusive as de log). O ``id``
   AUTOINCREMENT das tabelas de log é só identificador interno e
@@ -25,10 +38,17 @@ Regras implementadas aqui:
 - ``verify_integrity()`` (§3.4, passos 1–5): recomputa a cadeia
   completa por tabela em ordem de ``seq``, confere FKs e cópias
   derivadas, localiza o ponto do checkpoint, compara manifesto ×
-  espelho, emite e persiste um ``IntegrityReport`` (C10).
+  espelho, emite um ``IntegrityReport`` (C10). Por padrão NÃO
+  persiste o relatório (M-24, Wave 3/4: ``persist=False``) — a
+  verificação não muta o sujeito que verifica, salvo pedido
+  explícito (``persist=True``) ou veredito ``"falha"`` (o relatório
+  da falha é a trilha de auditoria do travamento em somente-leitura).
 - ``checkpoint()`` (§3.4): espelho externo primeiro, manifesto
-  depois, commit por último; ``publication_commit`` SÓ no espelho
-  externo, nunca no manifesto versionado (sem referência circular).
+  depois, commit por último; ``publication_commit`` existe nos
+  DOIS arquivos (M-13, Wave 3/4) — o manifesto versionado é a
+  fonte única de verdade, o espelho é a cópia externa; o valor é
+  preenchido nos dois depois do commit git (``null`` enquanto a
+  publicação está pendente).
 - Backup/restauração (§3.6): WAL + ``synchronous = FULL``,
   snapshots com sidecar do checkpoint vigente, retenção 30 diários
   + 1 por fase, restauração em 5 passos.
@@ -41,6 +61,9 @@ verificar o banco — a verificação cobre as linhas existentes até
 aquele instante; a linha do próprio relatório NÃO foi verificada
 naquela execução e será conferida na verificação SEGUINTE. Este
 módulo nunca afirma que o relatório verificou a própria linha.
+Com M-24 (Wave 3/4), o default é NÃO persistir (``persist=False``);
+o checkpoint persiste explicitamente (``persist=True``), porque o
+manifesto referencia o ``integrity_report_id``.
 
 A memória NÃO depende de nenhum outro módulo do núcleo (só de
 ``core/contracts.py`` e da stdlib ``sqlite3``). Ela NÃO importa
@@ -48,6 +71,7 @@ A memória NÃO depende de nenhum outro módulo do núcleo (só de
 """
 import hashlib
 import json
+import os
 import shutil
 import sqlite3
 import subprocess
@@ -64,11 +88,11 @@ except ImportError:  # pragma: no cover - plataformas sem fcntl
     fcntl = None
     _HAS_FCNTL = False
 
+from .timeutil import now_iso as _now_iso
 from .contracts import (
     AnalysisReport,
     ApprovalRecord,
     BootstrapResult,
-    Costs,
     EvaluationRecord,
     ExperimentRecord,
     HypothesisRecord,
@@ -84,6 +108,7 @@ from .contracts import (
     TradeRecord,
     canonical_json,
     datetime64_to_iso,
+    timedelta64_to_iso,
 )
 
 __all__ = [
@@ -118,6 +143,7 @@ APPEND_TABLES = (
     "performance",
     "analysis_reports",
     "integrity_reports",
+    "family_ledger",
 )
 
 # Tabelas que carregam `correction_of` (§3.2, §3.4).
@@ -140,11 +166,6 @@ class RestoreError(RuntimeError):
     """Falha na restauração de um backup."""
 
 
-def _now_iso() -> str:
-    """Instante atual em ISO-8601 UTC com ``Z`` (gerado pela memória)."""
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-
-
 def _dt_to_iso(value: datetime) -> str:
     dt = value
     if dt.tzinfo is None:
@@ -160,6 +181,28 @@ def _iso_to_dt(value: str | None) -> datetime | None:
 
 def _sha256_hex(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+# P-30 (Wave 2a): colunas cuja ausência (NULL) não entra no hash.
+# A coluna evidence_class foi adicionada por migração a uma tabela
+# que já tinha linhas: o hash original dessas linhas foi calculado
+# SEM a coluna. Para não reescrever o passado, o hash cobre a coluna
+# só quando ela está definida; NULL (legado / não classificado) não
+# contribui para o hash. A regra é aplicada de forma idêntica na
+# escrita (_append) e na verificação (_check_chain), por construção.
+_HASH_NULLABLE_COLUMNS = ("evidence_class",)
+
+
+def _hashable_fields(row: dict) -> dict:
+    """Campos que entram no ``record_hash`` (P-30).
+
+    Igual a ``row``, exceto as colunas de ``_HASH_NULLABLE_COLUMNS``
+    com valor NULL (nunca definidas — o hash original não as
+    conhecia). Uma coluna definida entra no hash normalmente: quem
+    adultera a classe de um aprendizado classificado quebra a cadeia.
+    """
+    return {k: v for k, v in row.items()
+            if not (k in _HASH_NULLABLE_COLUMNS and v is None)}
 
 
 def _atomic_write_json(path: Path, data: dict) -> None:
@@ -384,6 +427,7 @@ CREATE TABLE IF NOT EXISTS learnings (
     statement TEXT NOT NULL,
     evidence_refs_json TEXT NOT NULL,
     confidence TEXT NOT NULL,
+    evidence_class TEXT,
     record_hash TEXT NOT NULL,
     prev_hash TEXT NOT NULL,
     created_at TEXT NOT NULL
@@ -458,6 +502,41 @@ CREATE TABLE IF NOT EXISTS integrity_reports (
     prev_hash TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+
+-- family_ledger (U17, Fase 3 Etapa 2, P-15/P-24) — livro-razão da
+-- família de múltiplas tentativas. Uma linha por evento de janela
+-- (declaracao | congelamento | crescimento_m | recorrigicao |
+-- revogacao). Append-only com o rigor da Fase 2 (seq, cadeia de
+-- hashes, triggers anti-UPDATE/DELETE via APPEND_TABLES). O
+-- family_m gravado numa avaliação nunca é reescrito: crescer m
+-- recorrigi o que a janela já produziu, com revogação append-only
+-- quando uma significância se perde. supersedes_seq cita a linha
+-- que o evento corrige/revoga (NULL no primeiro evento da janela).
+-- m_max_12m/m_max_24m são os tetos de m por marco dado o N do R1
+-- vigente (P-24: com N=100.000, 500/2.000; com N=10.000, 50/200).
+-- factor é o fator de correção registrado por evento (2m, P-16).
+-- p_bruto/p_corr_antes/p_corr_depois/alfa só existem nos eventos
+-- de recorrigicao (e na revogação que dela deriva, por citação).
+CREATE TABLE IF NOT EXISTS family_ledger (
+    seq INTEGER NOT NULL UNIQUE,
+    window_id TEXT NOT NULL,
+    event TEXT NOT NULL,
+    family_m INTEGER NOT NULL,
+    n_r1_sims INTEGER,
+    m_max_12m INTEGER,
+    m_max_24m INTEGER,
+    factor INTEGER NOT NULL,
+    supersedes_seq INTEGER,
+    note TEXT,
+    git_commit TEXT NOT NULL,
+    p_bruto REAL,
+    p_corr_antes REAL,
+    p_corr_depois REAL,
+    alfa REAL,
+    record_hash TEXT NOT NULL,
+    prev_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 """
 
 # Colunas de cada tabela, na ordem de criação (para o teste de
@@ -507,8 +586,8 @@ EXPECTED_COLUMNS = {
                     "git_commit", "pandas_version", "python_version",
                     "correction_of", "record_hash", "prev_hash", "created_at"],
     "learnings": ["seq", "learning_id", "title", "statement",
-                  "evidence_refs_json", "confidence", "record_hash",
-                  "prev_hash", "created_at"],
+                  "evidence_refs_json", "confidence", "evidence_class",
+                  "record_hash", "prev_hash", "created_at"],
     "recommendations": ["seq", "recommendation_id", "as_of", "symbol",
                         "timeframe", "context_id", "action", "strategy_name",
                         "strategy_version", "evidence_json", "risk_note",
@@ -528,6 +607,11 @@ EXPECTED_COLUMNS = {
                           "rows_checked", "mismatches_json", "chain_ok",
                           "checkpoint_ok", "verdict", "record_hash",
                           "prev_hash", "created_at"],
+    "family_ledger": ["seq", "window_id", "event", "family_m",
+                      "n_r1_sims", "m_max_12m", "m_max_24m", "factor",
+                      "supersedes_seq", "note", "git_commit", "p_bruto",
+                      "p_corr_antes", "p_corr_depois", "alfa",
+                      "record_hash", "prev_hash", "created_at"],
 }
 
 # Chave primária de cada tabela append-only (para `last_row_id`).
@@ -547,12 +631,88 @@ _PK = {
     "performance": "snapshot_id",
     "analysis_reports": "report_id",
     "integrity_reports": "report_id",
+    "family_ledger": "seq",
 }
+
+
+# Índices além de PK/seq (I-50, Wave 2a). Cada um sustenta um
+# lookup real do código — nenhum foi criado por especulação:
+# - contexts(symbol, timeframe, features_version, as_of):
+#   deduplicação de record_contexts (learning/context.py) e
+#   Memory.existing_context_asofs; antes, SCAN completo da tabela.
+# - approvals(scope, decision): Memory.has_approval.
+# - strategy_states(strategy_name, version, seq):
+#   strategy_state_events / current_strategy_state (o seq final
+#   evita a ordenação no ORDER BY seq DESC LIMIT 1).
+# - hypothesis_states(hypothesis_id, seq): hypothesis_state_events
+#   / current_hypothesis_state, mesmo padrão.
+# - family_ledger(window_id, seq): latest_family_ledger /
+#   family_ledger_events.
+# A cadeia de hashes de verify_integrity continua O(n) por
+# construção (cada record_hash tem de ser recalculado); o que os
+# índices eliminam são os SCANs dos lookups.
+_INDEXES = (
+    ("idx_contexts_symbol_timeframe_version_asof",
+     "contexts(symbol, timeframe, features_version, as_of)"),
+    ("idx_approvals_scope_decision", "approvals(scope, decision)"),
+    ("idx_strategy_states_name_version_seq",
+     "strategy_states(strategy_name, version, seq)"),
+    ("idx_hypothesis_states_hypothesis_seq",
+     "hypothesis_states(hypothesis_id, seq)"),
+    ("idx_family_ledger_window_seq", "family_ledger(window_id, seq)"),
+)
 
 
 # ---------------------------------------------------------------------------
 # Classe principal
 # ---------------------------------------------------------------------------
+
+# I-24 (Wave 2a, NOVO-1): marcadores de divergência RECUPERÁVEL
+# (espelho adiante do manifesto — o espelho prevalece e o manifesto
+# pode ser reconstruído; a cadeia e o ponto estão íntegros).
+_RECOVERABLE_MISMATCH_MARKERS = (
+    "espelho tem entrada que o manifesto não tem",
+    "entrada divergente entre manifesto e espelho",
+    # M-13 (Wave 3/4): manifesto com publication_commit null e
+    # espelho com valor — o espelho está adiante; o reparo copia
+    # o valor para o manifesto.
+    "publication_commit ausente no manifesto",
+)
+
+
+def _verdict_for(mismatches, chain_ok, checkpoint_ok) -> str:
+    """Veredito a partir das divergências (I-24).
+
+    "ok" SÓ com zero divergências. Divergências exclusivamente
+    recuperáveis, com cadeia e ponto íntegros, -> "divergente"
+    (nem "ok" nem "falha"). Qualquer outra divergência -> "falha".
+    """
+    if not mismatches:
+        return "ok"
+    recoverable_only = all(
+        any(marker in m for marker in _RECOVERABLE_MISMATCH_MARKERS)
+        for m in mismatches)
+    if recoverable_only and chain_ok and checkpoint_ok:
+        return "divergente"
+    return "falha"
+
+
+def _sidecar_override(sidecar: dict) -> dict:
+    """Checkpoint do sidecar no formato de ``_run_checks`` (B-10).
+
+    A verificação de um backup compara a ponta com o checkpoint do
+    SIDECAR daquele backup — nunca com o último do manifesto vivo.
+    """
+    override = {}
+    for table, info in sidecar.get("tables", {}).items():
+        override[table] = {
+            "table": table,
+            "last_record_hash": info["last_record_hash"],
+            "rows": info["rows"],
+            "created_at": sidecar.get("created_at"),
+        }
+    return override
+
 
 def _default_git_commit(project_root: Path, manifest_path: Path,
                         checkpoint_id: str) -> str:
@@ -576,6 +736,21 @@ def _default_git_commit(project_root: Path, manifest_path: Path,
     return out.stdout.strip()
 
 
+def _default_mirror_path() -> Path:
+    """Caminho default do espelho (M-18, Wave 3/4).
+
+    Configurado pela variável de ambiente
+    ``ORION_ANCHOR_MIRROR_PATH``; sem ela, o default preserva o
+    caminho atual (``~/.orion-anchors/memory_checkpoints.json``) —
+    o espelho continua sendo um arquivo fora do repositório, mas o
+    caminho absoluto não é mais a única opção hardcoded.
+    """
+    env = os.environ.get("ORION_ANCHOR_MIRROR_PATH")
+    if env:
+        return Path(env)
+    return Path.home() / ".orion-anchors" / "memory_checkpoints.json"
+
+
 class Memory:
     """Memória central: único dono do SQLite append-only.
 
@@ -588,8 +763,9 @@ class Memory:
       -> raiz do projeto).
     - ``manifest_path`` / ``mirror_path``: caminhos do manifesto e do
       espelho externo. Padrão: ``<project_root>/docs/
-      memory_checkpoints.json`` e ``~/.orion-anchors/
-      memory_checkpoints.json``.
+      memory_checkpoints.json`` e o caminho de
+      ``_default_mirror_path()`` (``ORION_ANCHOR_MIRROR_PATH`` ou
+      ``~/.orion-anchors/memory_checkpoints.json``).
     - ``git_commit_fn``: função ``(project_root, manifest_path,
       checkpoint_id) -> str`` que faz o commit do manifesto e devolve
       o hash. Padrão: git por subprocesso. Injetável para testes.
@@ -607,8 +783,7 @@ class Memory:
                               else self.project_root / "docs"
                               / "memory_checkpoints.json")
         self.mirror_path = (Path(mirror_path) if mirror_path
-                            else Path.home() / ".orion-anchors"
-                            / "memory_checkpoints.json")
+                            else _default_mirror_path())
         self._git_commit_fn = git_commit_fn or _default_git_commit
         self._lock = threading.RLock()
         self._tx_depth = 0
@@ -619,8 +794,9 @@ class Memory:
         # (ou outra Memory no mesmo processo) mantém o banco aberto —
         # nunca sobrescreve dados com um escritor concorrente. O
         # flock é liberado pelo SO se o processo morrer, então não
-        # há bloqueio órfão. Sem fcntl (ex.: Windows), a guarda não
-        # existe (limitação documentada no relatório final).
+        # há bloqueio órfão. Sem fcntl, a memória FALHA FECHADO
+        # (M-02, Wave 3/4): ``_acquire_shared_lock`` levanta
+        # ``RuntimeError`` em vez de abrir o banco sem guarda.
         self._lock_path = self.db_path.with_suffix(
             self.db_path.suffix + ".lock")
         self._lock_fd = None
@@ -628,6 +804,14 @@ class Memory:
         # C1 (Luffy): cache de afinidade de coluna por tabela, lido de
         # PRAGMA table_info na primeira gravação de cada tabela.
         self._column_affinities: dict = {}
+        # I-49 (Wave 2a): cache da ponta da cadeia por tabela, VÁLIDO
+        # SÓ dentro da transação corrente. Enquanto a transação está
+        # aberta (BEGIN IMMEDIATE), nenhum outro escritor pode
+        # commitar, então (max_seq, last_record_hash) não muda; cada
+        # append evita 2 consultas à ponta. O cache é esvaziado no
+        # COMMIT/ROLLBACK (transaction()) e no restore() — fora de
+        # transação, a ponta é sempre relida do banco.
+        self._tip_cache: dict = {}
         self._conn = sqlite3.connect(str(self.db_path),
                                      isolation_level=None)
         self._conn.row_factory = sqlite3.Row
@@ -635,6 +819,27 @@ class Memory:
         self._conn.execute("PRAGMA synchronous=FULL")
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._init_schema()
+        self._restrict_file_permissions()
+
+    def _restrict_file_permissions(self) -> None:
+        """M-03 (Wave 3/4): o arquivo do banco (e WAL/SHM/lock,
+        quando existem) fica 0600 — só o dono lê/escreve.
+
+        Best-effort: se o chmod falhar (ex.: sistema de arquivos
+        só-leitura), a memória continua funcionando — a barreira
+        contra SQL são os triggers, não a permissão (ver o modelo
+        de ameaça no docstring do módulo). O SQLite dá ao WAL/SHM
+        o modo do arquivo do banco, então restringir o banco na
+        abertura restringe os três nas criações seguintes.
+        """
+        for path in (self.db_path,
+                     Path(str(self.db_path) + "-wal"),
+                     Path(str(self.db_path) + "-shm"),
+                     self._lock_path):
+            try:
+                os.chmod(path, 0o600)
+            except OSError:
+                pass
 
     # -- esquema -----------------------------------------------------------
 
@@ -661,6 +866,29 @@ class Memory:
                     "INSERT OR IGNORE INTO schema_meta(key, value) "
                     "VALUES ('schema_version', ?), ('created_at', ?)",
                     (str(SCHEMA_VERSION), _now_iso()))
+            # I-50 (Wave 2a): índices para as consultas que faziam
+            # SCAN completo sem índice além de PK/seq. Cada um
+            # sustenta um lookup real (ver _INDEXES): a cadeia de
+            # hashes em si continua O(n) — o hash de cada linha tem
+            # de ser recalculado —, mas nenhum lookup precisa mais
+            # varrer a tabela inteira. CREATE INDEX IF NOT EXISTS
+            # aplica-se também a bancos já existentes, na abertura.
+            for name, spec in _INDEXES:
+                table = spec.split("(", 1)[0]
+                self._conn.execute(
+                    f"CREATE INDEX IF NOT EXISTS {name} "
+                    f"ON {table}{spec[len(table):]}")
+            # P-30 (Wave 2a): migração da coluna evidence_class em
+            # learnings. ALTER TABLE ADD COLUMN com coluna anulável
+            # não reescreve nenhuma linha existente (operação só de
+            # metadados no SQLite); o legado fica NULL = não
+            # classificado, conforme o default None do contrato.
+            # Bancos novos já nascem com a coluna (ver _DDL acima).
+            columns = [r["name"] for r in self._conn.execute(
+                "PRAGMA table_info(learnings)")]
+            if "evidence_class" not in columns:
+                self._conn.execute(
+                    "ALTER TABLE learnings ADD COLUMN evidence_class TEXT")
 
     def close(self) -> None:
         with self._lock:
@@ -672,8 +900,20 @@ class Memory:
     # -- bloqueio entre processos (A4) ------------------------------------
 
     def _acquire_shared_lock(self) -> None:
-        """Detém LOCK_SH no lockfile durante a vida da Memory."""
-        if not _HAS_FCNTL or self._lock_fd is not None:
+        """Detém LOCK_SH no lockfile durante a vida da Memory.
+
+        Sem fcntl, FALHA FECHADO (M-02, Wave 3/4): levanta
+        ``RuntimeError`` em vez de abrir o banco sem guarda — um
+        banco aberto sem o bloqueio entre processos permitiria
+        restauração concorrente silenciosa.
+        """
+        if not _HAS_FCNTL:
+            raise RuntimeError(
+                "fcntl indisponível nesta plataforma: a guarda de "
+                "bloqueio entre processos (A4) não pode ser "
+                "garantida — a memória recusa abrir sem ela "
+                "(fail-closed, M-02)")
+        if self._lock_fd is not None:
             return
         self._lock_fd = open(self._lock_path, "a+")
         try:
@@ -699,9 +939,15 @@ class Memory:
 
         True = ninguém mais mantém o banco aberto. False = há um
         leitor/escritor concorrente (ou a restauração de outro
-        processo em curso). Sem fcntl, devolve True (sem guarda).
+        processo em curso). Sem fcntl, levanta ``RuntimeError``
+        (M-02, fail-closed) — nunca devolve True sem guarda.
         """
-        if not _HAS_FCNTL or self._lock_fd is None:
+        if not _HAS_FCNTL:
+            raise RuntimeError(
+                "fcntl indisponível nesta plataforma: a guarda de "
+                "bloqueio entre processos (A4) não pode ser "
+                "garantida (fail-closed, M-02)")
+        if self._lock_fd is None:
             return True
         try:
             fcntl.flock(self._lock_fd.fileno(),
@@ -753,12 +999,43 @@ class Memory:
         """Libera o modo somente-leitura.
 
         SOMENTE por decisão humana (Kaua/Atlas), depois de investigar
-        a falha que o causou. Não há registro automático desta ação
-        dentro do banco — a decisão vive fora dele (a restauração, se
-        houve, é registrada em ``docs/memory_restores.md``).
+        a falha que o causou. A ação é registrada DENTRO do banco
+        (M-14, Wave 3/4): cada liberação acrescenta o instante ao
+        log ``read_only_clear_log`` em ``schema_meta`` (legível por
+        ``read_only_clear_log()``) — a decisão continua vivendo
+        fora dele (a restauração, se houve, é registrada em
+        ``docs/memory_restores.md``), mas a liberação em si deixa
+        rastro auditável no próprio banco. Só registra quando o
+        banco ESTAVA travado; chamar sem trava não registra nada.
         """
         with self._lock:
+            was_read_only = self.read_only
             self._set_read_only(False)
+            if was_read_only:
+                self._record_read_only_clear(_now_iso())
+
+    def _record_read_only_clear(self, cleared_at: str) -> None:
+        """Acrescenta um instante ao log de liberações (M-14)."""
+        row = self._conn.execute(
+            "SELECT value FROM schema_meta "
+            "WHERE key='read_only_clear_log'").fetchone()
+        log = json.loads(row[0]) if row is not None else []
+        log.append(cleared_at)
+        self._conn.execute(
+            "INSERT INTO schema_meta(key, value) "
+            "VALUES ('read_only_clear_log', ?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (json.dumps(log),))
+
+    def read_only_clear_log(self) -> tuple:
+        """Instantes (ISO-8601 UTC) das liberações do modo
+        somente-leitura, em ordem cronológica (M-14)."""
+        row = self._conn.execute(
+            "SELECT value FROM schema_meta "
+            "WHERE key='read_only_clear_log'").fetchone()
+        if row is None:
+            return ()
+        return tuple(json.loads(row[0]))
 
     # -- transações ----------------------------------------------------------
 
@@ -781,11 +1058,17 @@ class Memory:
                 self._tx_depth -= 1
                 if self._tx_depth == 0:
                     self._conn.execute("ROLLBACK")
+                    # I-49: o rollback descarta os appends; a ponta
+                    # em cache (se havia) deixa de valer.
+                    self._tip_cache = {}
                 raise
             else:
                 self._tx_depth -= 1
                 if self._tx_depth == 0:
                     self._conn.execute("COMMIT")
+                    # I-49: fora da transação outro escritor pode
+                    # avançar a ponta; o cache deixa de valer.
+                    self._tip_cache = {}
 
     # -- append interno ------------------------------------------------------
 
@@ -820,6 +1103,11 @@ class Memory:
             # antes.
             if isinstance(value, _numpy.datetime64):
                 return datetime64_to_iso(value)
+            # N2: np.timedelta64 também NÃO passa pelo .item()
+            # genérico (ver timedelta64_to_iso em contracts.py) —
+            # [ns] devolveria um inteiro e NaT devolveria None.
+            if isinstance(value, _numpy.timedelta64):
+                return timedelta64_to_iso(value)
             if isinstance(value, _numpy.generic):
                 return self._normalize(value.item())
             raise ValueError(
@@ -834,6 +1122,12 @@ class Memory:
                     "NaN não pode ser persistido na memória: o SQLite o "
                     "grava como NULL e a cadeia de hashes quebraria; use "
                     "None para ausência de valor")
+            # N1: -0.0 -> 0.0. O SQLite grava -0.0 como 0.0 em REAL:
+            # sem normalizar aqui, o hash (sobre -0.0) diverge do
+            # recalculado na verificação (sobre 0.0) e a cadeia
+            # quebra. O ramo numpy acima recai aqui via .item().
+            if value == 0.0:
+                return 0.0
             return value
         if isinstance(value, datetime):
             return _dt_to_iso(value)
@@ -887,13 +1181,21 @@ class Memory:
                 "não resolvida por decisão humana); nenhum append é aceito")
         with self.transaction():
             row = {k: self._normalize(v) for k, v in fields.items()}
-            max_seq = self._conn.execute(
-                f"SELECT MAX(seq) FROM {table}").fetchone()[0]
-            seq = (max_seq or 0) + 1
-            last = self._conn.execute(
-                f"SELECT record_hash FROM {table} ORDER BY seq DESC LIMIT 1"
-            ).fetchone()
-            prev_hash = last[0] if last else GENESIS_HASH
+            # I-49: ponta em cache (só vale dentro desta transação —
+            # ver __init__); fora dela, a ponta é sempre relida.
+            cached_tip = self._tip_cache.get(table)
+            if cached_tip is not None:
+                seq = cached_tip[0] + 1
+                prev_hash = cached_tip[1]
+            else:
+                max_seq = self._conn.execute(
+                    f"SELECT MAX(seq) FROM {table}").fetchone()[0]
+                seq = (max_seq or 0) + 1
+                last = self._conn.execute(
+                    f"SELECT record_hash FROM {table} ORDER BY seq DESC "
+                    f"LIMIT 1"
+                ).fetchone()
+                prev_hash = last[0] if last else GENESIS_HASH
             created_at = _now_iso()
             row["seq"] = seq
             row["prev_hash"] = prev_hash
@@ -931,7 +1233,7 @@ class Memory:
                                 f"ser persistido na coluna INTEGER "
                                 f"{table}.{column}")
             record_hash = _sha256_hex(canonical_json(
-                {k: v for k, v in row.items()}))
+                _hashable_fields(row)))
             row["record_hash"] = record_hash
             columns = ", ".join(row.keys())
             placeholders = ", ".join("?" for _ in row)
@@ -940,6 +1242,9 @@ class Memory:
                 tuple(row.values()))
             row_id = (assigned_id if assigned_id is not None
                       else cur.lastrowid)
+            # I-49: a ponta avança para a linha recém-inserida; vale
+            # até o fim desta transação (invalidada no COMMIT/ROLLBACK).
+            self._tip_cache[table] = (seq, record_hash)
             return {"seq": seq, "record_hash": record_hash,
                     "created_at": created_at, "row_id": row_id}
 
@@ -1186,15 +1491,81 @@ class Memory:
         })
 
     def append_learning(self, learning: LearningRecord) -> str:
-        """Persiste um LearningRecord; devolve o ``learning_id``."""
+        """Persiste um LearningRecord; devolve o ``learning_id``.
+
+        P-30: persiste ``evidence_class`` (None vira NULL — legado /
+        não classificado; ver _hashable_fields para o tratamento no
+        hash).
+        """
         self._append("learnings", {
             "learning_id": learning.learning_id,
             "title": learning.title,
             "statement": learning.statement,
             "evidence_refs_json": learning.evidence_refs,
             "confidence": learning.confidence,
+            "evidence_class": learning.evidence_class,
         })
         return learning.learning_id
+
+    def errata_of(self, learning_id: str) -> list:
+        """Correções (erratas) de um aprendizado, em ordem de ``seq``.
+
+        Uma linha de ``learnings`` é errata de outra quando traz
+        ``errata_de:<learning_id>`` em ``evidence_refs_json``
+        (P-04). O original nunca é tocado; a correção é um fato novo.
+        """
+        marker = f"errata_de:{learning_id}"
+        rows = []
+        for row in self.fetch_all("learnings"):
+            refs = json.loads(row["evidence_refs_json"])
+            if marker in refs:
+                rows.append(row)
+        return rows
+
+    def correct_learning(self, learning_id: str,
+                         corrected: LearningRecord) -> str:
+        """Corrige um aprendizado SEM reescrever o original (B-12).
+
+        Mecanismo genérico e reutilizável (o pacote de erratas B5
+        foi one-shot; este é o mecanismo para correções futuras).
+        Append-only: grava um novo ``LearningRecord`` com
+        ``errata_de:<learning_id>`` em ``evidence_refs`` (P-04) e
+        devolve o ``learning_id`` da correção. Idempotente: a 2ª
+        execução para o mesmo original é recusada (uma errata por
+        original — nova correção exige novo original ou nova
+        decisão). O original permanece intacto (os triggers
+        anti-UPDATE/DELETE também o garantiriam).
+
+        Não impõe governança de aprovação: a exigência de aprovação
+        para gravações é o G1 (I-25), de outro dono — este método
+        só garante o mecanismo (append-only + vínculo +
+        idempotência).
+        """
+        if self.get_row("learnings", "learning_id", learning_id) is None:
+            raise ValueError(
+                f"aprendizado original não encontrado: {learning_id}")
+        if corrected.learning_id == learning_id:
+            raise ValueError(
+                "o id da correção não pode ser o do original "
+                f"({learning_id})")
+        if self.errata_of(learning_id):
+            raise ValueError(
+                f"aprendizado {learning_id} já tem errata; 2ª correção "
+                "recusada (idempotente — uma errata por original)")
+        refs = tuple(corrected.evidence_refs)
+        marker = f"errata_de:{learning_id}"
+        if marker not in refs:
+            refs = refs + (marker,)
+        self.append_learning(LearningRecord(
+            learning_id=corrected.learning_id,
+            title=corrected.title,
+            statement=corrected.statement,
+            evidence_refs=refs,
+            confidence=corrected.confidence,
+            created_at=corrected.created_at,
+            evidence_class=corrected.evidence_class,
+        ))
+        return corrected.learning_id
 
     def append_experiment(self, exp: ExperimentRecord) -> str:
         """Persiste um ExperimentRecord; devolve o ``experiment_id``."""
@@ -1212,6 +1583,62 @@ class Memory:
         })
         return exp.experiment_id
 
+    def append_family_ledger_event(
+            self, window_id: str, event: str, family_m: int,
+            n_r1_sims=None, m_max_12m=None, m_max_24m=None,
+            factor=None, supersedes_seq=None, note=None,
+            git_commit=None, p_bruto=None, p_corr_antes=None,
+            p_corr_depois=None, alfa=None) -> int:
+        """Persiste um evento no livro-razão da família (U17).
+
+        Devolve o ``seq`` do evento. ``event`` é um de
+        ``declaracao | congelamento | crescimento_m | recorrigicao |
+        revogacao``; ``factor`` default é 2·family_m (P-16).
+        ``git_commit`` é obrigatório (a tabela o exige NOT NULL).
+        """
+        if event not in ("declaracao", "congelamento", "crescimento_m",
+                         "recorrigicao", "revogacao"):
+            raise ValueError(f"evento de família desconhecido: {event!r}")
+        if family_m is None or int(family_m) < 1:
+            raise ValueError("family_m deve ser ao menos 1")
+        if git_commit is None:
+            raise ValueError(
+                "git_commit é obrigatório no livro-razão (U17)")
+        result = self._append("family_ledger", {
+            "window_id": window_id,
+            "event": event,
+            "family_m": int(family_m),
+            "n_r1_sims": n_r1_sims,
+            "m_max_12m": m_max_12m,
+            "m_max_24m": m_max_24m,
+            "factor": (2 * int(family_m) if factor is None
+                       else int(factor)),
+            "supersedes_seq": supersedes_seq,
+            "note": note,
+            "git_commit": git_commit,
+            "p_bruto": p_bruto,
+            "p_corr_antes": p_corr_antes,
+            "p_corr_depois": p_corr_depois,
+            "alfa": alfa,
+        })
+        return result["seq"]
+
+    def latest_family_ledger(self, window_id: str) -> dict | None:
+        """Último evento do livro-razão da janela (por seq)."""
+        row = self._conn.execute(
+            "SELECT * FROM family_ledger WHERE window_id = ? "
+            "ORDER BY seq DESC LIMIT 1",
+            (window_id,)).fetchone()
+        return dict(row) if row is not None else None
+
+    def family_ledger_events(self, window_id: str) -> list:
+        """Todos os eventos do livro-razão da janela (por seq)."""
+        rows = self._conn.execute(
+            "SELECT * FROM family_ledger WHERE window_id = ? "
+            "ORDER BY seq ASC",
+            (window_id,)).fetchall()
+        return [dict(row) for row in rows]
+
     def append_analysis_report(self, rep: AnalysisReport) -> str:
         """Persiste um AnalysisReport; devolve o ``report_id``."""
         self._append("analysis_reports", {
@@ -1225,27 +1652,6 @@ class Memory:
             "findings_json": rep.findings,
             "evaluation_ids_json": rep.evaluation_ids,
             "git_commit": rep.git_commit,
-        })
-        return rep.report_id
-
-    def append_integrity_report(self, rep: IntegrityReport) -> str:
-        """Persiste um IntegrityReport; devolve o ``report_id``.
-
-        Uso normal: só ``verify_integrity()`` persiste relatórios
-        (ele usa o caminho interno com ``force=True``, porque o
-        relatório deve ser persistido mesmo quando a memória já
-        está em modo somente-leitura — é a única escrita permitida
-        nesse estado, §3.6).
-        """
-        self._append("integrity_reports", {
-            "report_id": rep.report_id,
-            "checked_at": rep.checked_at,
-            "tables_json": rep.tables,
-            "rows_checked": rep.rows_checked,
-            "mismatches_json": rep.mismatches,
-            "chain_ok": rep.chain_ok,
-            "checkpoint_ok": rep.checkpoint_ok,
-            "verdict": rep.verdict,
         })
         return rep.report_id
 
@@ -1328,6 +1734,22 @@ class Memory:
         rows = self._conn.execute(
             f"SELECT * FROM {table} ORDER BY seq ASC").fetchall()
         return [dict(r) for r in rows]
+
+    def existing_context_asofs(self, symbol: str, timeframe: str,
+                               features_version: str) -> set:
+        """Instantes já registrados para ``(symbol, timeframe,
+        features_version)`` (I-49).
+
+        Substitui o ``fetch_all("contexts")`` da deduplicação de
+        ``record_contexts`` por uma consulta indexada que devolve só
+        a coluna ``as_of`` — sem varrer nem materializar a tabela
+        inteira a cada chamada. Devolve strings ISO como armazenadas.
+        """
+        rows = self._conn.execute(
+            "SELECT as_of FROM contexts WHERE symbol = ? "
+            "AND timeframe = ? AND features_version = ?",
+            (symbol, timeframe, features_version)).fetchall()
+        return {r[0] for r in rows}
 
     def count(self, table: str) -> int:
         return self._conn.execute(
@@ -1540,7 +1962,8 @@ class Memory:
                     f"{table}: prev_hash divergente em seq={seq} — "
                     f"esperado o record_hash da linha de seq={seq - 1}")
             stored_hash = row.pop("record_hash")
-            recomputed = _sha256_hex(canonical_json(row))
+            recomputed = _sha256_hex(canonical_json(
+                _hashable_fields(row)))
             if recomputed != stored_hash:
                 mismatches.append(
                     f"{table}: record_hash divergente em seq={seq} "
@@ -1615,14 +2038,18 @@ class Memory:
     def _check_manifest_mirror(self, mismatches: list) -> None:
         """Passo 4: manifesto × espelho, SÓ nos campos de conteúdo.
 
-        O ``publication_commit`` existe só no espelho e é ignorado
-        nesta comparação. Um ``publication_commit`` nulo (publicação
-        pendente) NÃO é divergência. Se o espelho tiver entradas que
-        o manifesto não tem, o espelho prevalece (o manifesto pode
-        ser reconstruído) — registrado como divergência, não como
-        falha de cadeia. Se o manifesto tiver entradas que o espelho
-        não tem, é falha de integridade (edição manual ou
-        adulteração).
+        O ``publication_commit`` existe nos DOIS arquivos (M-13,
+        Wave 3/4) e é comparado também: valores diferentes são
+        falha de integridade; manifesto com ``null`` e espelho com
+        valor é divergência RECUPERÁVEL (o espelho está adiante —
+        a publicação foi registrada lá e ainda não no manifesto,
+        caso do processo interrompido entre os dois arquivos).
+        Se o espelho tiver entradas que o manifesto não tem, o
+        espelho prevalece (o manifesto pode ser reconstruído) —
+        registrado como divergência RECUPERÁVEL (I-24: veredito
+        "divergente", nunca "ok"). Se o manifesto tiver entradas
+        que o espelho não tem, é falha de integridade (edição
+        manual ou adulteração) — veredito "falha".
         """
         manifest = _load_json_file(self.manifest_path).get("entries", [])
         mirror = _load_json_file(self.mirror_path).get("entries", [])
@@ -1646,6 +2073,27 @@ class Memory:
                 mismatches.append(
                     f"checkpoint: entrada divergente entre manifesto e "
                     f"espelho ({entry['table']}, seq={entry['rows']})")
+            else:
+                man_pub = manifest_by_key[key].get("publication_commit")
+                mir_pub = entry.get("publication_commit")
+                if (man_pub is not None and mir_pub is not None
+                        and man_pub != mir_pub):
+                    mismatches.append(
+                        f"checkpoint: publication_commit divergente entre "
+                        f"manifesto e espelho ({entry['table']}, "
+                        f"seq={entry['rows']}) — falha de integridade "
+                        f"(edição manual ou adulteração)")
+                elif man_pub is None and mir_pub is not None:
+                    mismatches.append(
+                        f"checkpoint: publication_commit ausente no "
+                        f"manifesto ({entry['table']}, seq={entry['rows']}) "
+                        f"— o espelho prevalece; reconstruir o manifesto")
+                elif man_pub is not None and mir_pub is None:
+                    mismatches.append(
+                        f"checkpoint: manifesto tem publication_commit que "
+                        f"o espelho não tem ({entry['table']}, "
+                        f"seq={entry['rows']}) — falha de integridade "
+                        f"(edição manual ou adulteração)")
         for key, entry in manifest_by_key.items():
             if key not in mirror_by_key:
                 mismatches.append(
@@ -1682,7 +2130,8 @@ class Memory:
         # checkpoint_ok: o ponto está na cadeia e o manifesto não tem
         # entradas que o espelho não tenha. O espelho estar adiante
         # (manifesto desatualizado) é recuperável e NÃO é falha de
-        # cadeia — é registrado como divergência, não como falha.
+        # cadeia — mas (I-24) também NÃO é "ok": o veredito para
+        # esse caso é "divergente" (ver _verdict_for).
         hard_checkpoint_fail = any(
             "falha de integridade (edição manual ou adulteração)" in m
             or "não aparece na cadeia" in m
@@ -1691,7 +2140,7 @@ class Memory:
         checkpoint_ok = not hard_checkpoint_fail
         return rows_checked, mismatches, chain_ok, checkpoint_ok
 
-    def verify_integrity(self, persist: bool = True) -> IntegrityReport:
+    def verify_integrity(self, persist: bool = False) -> IntegrityReport:
         """Verifica a integridade da memória (§3.4, passos 1–5).
 
         OBSERVAÇÃO DO ATLAS — o relatório é persistido DEPOIS da
@@ -1701,29 +2150,30 @@ class Memory:
         SEGUINTE. Este método nunca afirma que o relatório
         verificou a própria linha.
 
-        Em caso de falha, a memória entra em modo somente-leitura
-        até decisão humana — nenhum append novo é aceito sobre um
-        histórico suspeito (§3.6). O relatório da verificação é
-        persistido mesmo nesse caso (é a única escrita permitida
-        em modo somente-leitura).
+        Veredito (I-24, NOVO-1): "ok" SÓ com zero divergências;
+        "divergente" quando há apenas divergências recuperáveis
+        (espelho adiante do manifesto, cadeia e ponto íntegros) —
+        a memória NÃO trava, mas o checkpoint recusa-se a rodar
+        até a reparação explícita (repair_manifest_from_mirror);
+        "falha" em qualquer outro caso — e a memória entra em modo
+        somente-leitura até decisão humana.
+
+        Persistência (M-24, Wave 3/4, D-X22): por padrão o
+        relatório NÃO é persistido (``persist=False``) — a
+        verificação não muta o sujeito que verifica. Exceção: com
+        veredito ``"falha"`` o relatório é persistido mesmo sem
+        ``persist=True``, porque é a trilha de auditoria do
+        travamento em somente-leitura (a única escrita permitida
+        nesse estado, junto com a própria trava). Quem precisa do
+        relatório no banco passa ``persist=True`` explícito — o
+        checkpoint o faz, porque o manifesto referencia o
+        ``integrity_report_id``.
         """
         with self._lock:
             checked_at = _now_iso()
             rows_checked, mismatches, chain_ok, checkpoint_ok = \
                 self._run_checks(self._conn)
-            verdict = "ok" if (chain_ok and checkpoint_ok
-                               and not mismatches) else "falha"
-            # Um espelho adiante do manifesto (manifesto desatualizado)
-            # é divergência recuperável, não falha de cadeia: o
-            # veredito continua "ok" se a cadeia e o ponto estão
-            # íntegros — mas a divergência fica registrada no relatório.
-            recoverable_only = (
-                mismatches
-                and all("espelho tem entrada que o manifesto não tem" in m
-                        or "entrada divergente entre manifesto e espelho" in m
-                        for m in mismatches))
-            if recoverable_only and chain_ok and checkpoint_ok:
-                verdict = "ok"
+            verdict = _verdict_for(mismatches, chain_ok, checkpoint_ok)
             report = IntegrityReport(
                 report_id=str(uuid.uuid4()),
                 checked_at=_iso_to_dt(checked_at),
@@ -1735,7 +2185,7 @@ class Memory:
                 verdict=verdict,
                 created_at=_iso_to_dt(checked_at),
             )
-            if persist:
+            if persist or verdict == "falha":
                 # Persiste DEPOIS da verificação. A linha deste
                 # relatório não foi verificada nesta execução; a
                 # próxima verificação a cobre (observação do Atlas).
@@ -1743,6 +2193,34 @@ class Memory:
             if verdict == "falha":
                 self._set_read_only(True)
             return report
+
+    def repair_manifest_from_mirror(self) -> bool:
+        """Reconstrói o manifesto a partir do espelho (I-24).
+
+        Saída explícita para o veredito "divergente": o espelho
+        prevalece (§3.4) e o manifesto é reescrito com as entradas
+        do espelho, INCLUINDO ``publication_commit`` (M-13, Wave
+        3/4 — o manifesto é a fonte única de verdade e carrega o
+        mesmo campo), de forma atômica. Devolve True se reescreveu,
+        False se já estava íntegro. Sobre veredito "falha" (cadeia
+        quebrada ou manifesto adiante — possível adulteração),
+        recusa-se: decisão humana (Kaua/Atlas), nunca reparo
+        automático.
+        """
+        with self._lock:
+            report = self.verify_integrity(persist=False)
+            if report.verdict == "ok":
+                return False
+            if report.verdict != "divergente":
+                raise ValueError(
+                    "reparo recusado: veredito "
+                    f"{report.verdict!r} (não é divergência "
+                    "recuperável); decisão humana")
+            mirror = _load_json_file(self.mirror_path)
+            rebuilt = {"entries": [
+                dict(e) for e in mirror.get("entries", [])]}
+            _atomic_write_json(self.manifest_path, rebuilt)
+            return True
 
 
     # -- checkpoint (§3.4) -----------------------------------------------------
@@ -1819,6 +2297,21 @@ class Memory:
             _atomic_write_json(path, data)
         return added
 
+    def _set_publication_commit(self, checkpoint_id: str,
+                                commit_hash: str) -> None:
+        """Preenche ``publication_commit`` nas entradas de um
+        checkpoint, no espelho E no manifesto (M-13, Wave 3/4 —
+        os dois arquivos carregam o campo)."""
+        for path in (self.mirror_path, self.manifest_path):
+            data = _load_json_file(path)
+            changed = False
+            for entry in data.get("entries", []):
+                if entry.get("checkpoint_id") == checkpoint_id:
+                    entry["publication_commit"] = commit_hash
+                    changed = True
+            if changed:
+                _atomic_write_json(path, data)
+
     def _retry_pending_commits(self, state: dict) -> None:
         """Tenta os commits pendentes, do mais antigo ao mais recente.
 
@@ -1828,8 +2321,6 @@ class Memory:
         pending = list(state.get("pending_commits", []))
         if not pending:
             return
-        mirror = _load_json_file(self.mirror_path)
-        entries = mirror.get("entries", [])
         still_pending = []
         for checkpoint_id in pending:
             try:
@@ -1840,10 +2331,7 @@ class Memory:
                                        f"{exc}")
                 still_pending.append(checkpoint_id)
                 continue
-            for entry in entries:
-                if entry.get("checkpoint_id") == checkpoint_id:
-                    entry["publication_commit"] = commit_hash
-            _atomic_write_json(self.mirror_path, mirror)
+            self._set_publication_commit(checkpoint_id, commit_hash)
         state["pending_commits"] = still_pending
 
     def checkpoint(self) -> dict:
@@ -1851,8 +2339,11 @@ class Memory:
 
         Ordem: bloqueio de escrita -> ``verify_integrity()`` ->
         espelho externo -> manifesto -> commit git -> vínculo de
-        publicação SÓ no espelho. O manifesto nunca registra o
-        commit que o publicou (sem referência circular).
+        publicação nos DOIS arquivos (M-13, Wave 3/4). O manifesto
+        versionado é a fonte única de verdade e carrega o
+        ``publication_commit`` como o espelho; o valor é
+        preenchido nos dois depois do commit git (``null``
+        enquanto a publicação está pendente).
 
         Se o commit git falhar, o checkpoint CONTINUA VÁLIDO (o
         commit é publicação, não validade), o ``publication_commit``
@@ -1878,7 +2369,11 @@ class Memory:
                      "last_error": None}
             self._save_state(state)
 
-            report = self.verify_integrity()
+            # A verificação do checkpoint persiste o relatório
+            # explicitamente (M-24): o manifesto referencia o
+            # integrity_report_id, então o relatório precisa
+            # existir no banco.
+            report = self.verify_integrity(persist=True)
             if report.verdict != "ok":
                 state["stage"] = "verificacao_falhou"
                 state["last_error"] = ("verify_integrity() veredito "
@@ -1931,34 +2426,32 @@ class Memory:
             state["stage"] = "espelho_escrito"
             self._save_state(state)
 
-            # Passo 4 — manifesto (só campos de conteúdo).
+            # Passo 4 — manifesto (com o campo publication_commit,
+            # null enquanto a publicação está pendente — M-13).
             try:
-                self._append_entries(self.manifest_path, entries,
-                                     with_publication=False)
+                manifest_entries = [
+                    {**e, "publication_commit": None} for e in entries]
+                self._append_entries(self.manifest_path, manifest_entries,
+                                     with_publication=True)
             except OSError:
                 # Recuperação: reconstruir o manifesto a partir do
-                # espelho (só os campos de conteúdo) e retomar.
+                # espelho (com publication_commit) e retomar.
                 mirror = _load_json_file(self.mirror_path)
                 rebuilt = {"entries": [
-                    {k: v for k, v in e.items()
-                     if k != "publication_commit"}
-                    for e in mirror.get("entries", [])]}
+                    dict(e) for e in mirror.get("entries", [])]}
                 _atomic_write_json(self.manifest_path, rebuilt)
             state["stage"] = "manifesto_escrito"
             self._save_state(state)
 
             # Passo 5 — commit do manifesto; depois, o vínculo de
-            # publicação SÓ no espelho (nunca no manifesto).
+            # publicação nos DOIS arquivos (M-13).
             publication_commit = None
             pending = False
             try:
                 publication_commit = self._git_commit_fn(
                     self.project_root, self.manifest_path, checkpoint_id)
-                mirror = _load_json_file(self.mirror_path)
-                for entry in mirror.get("entries", []):
-                    if entry.get("checkpoint_id") == checkpoint_id:
-                        entry["publication_commit"] = publication_commit
-                _atomic_write_json(self.mirror_path, mirror)
+                self._set_publication_commit(checkpoint_id,
+                                             publication_commit)
                 state["stage"] = "commit_feito"
             except Exception as exc:  # noqa: BLE001 - git indisponível
                 pending = True
@@ -1979,27 +2472,36 @@ class Memory:
     def backup_dir(self) -> Path:
         return self.db_path.parent / "backups"
 
-    def _verify_backup_copy(self, backup_path: Path) -> IntegrityReport:
+    def _verify_backup_copy(self, backup_path: Path,
+                            checkpoint_override: dict | None = None
+                            ) -> IntegrityReport:
         """Verifica uma cópia de backup SEM persistir relatório nela.
 
         A cópia é aberta em modo somente-leitura; roda
         ``PRAGMA integrity_check`` + a verificação completa da cadeia
         (§3.4) sem escrever nada. O relatório devolvido NÃO é
         persistido no backup — ele só existe nesta execução.
+        ``checkpoint_override`` (sidecar do backup) substitui os
+        checkpoints do manifesto/espelho vivo: um backup verifica-se
+        contra o checkpoint que ele próprio declara. Sem override,
+        vale o último do manifesto/espelho. Arquivo que nem é
+        SQLite, ou ``integrity_check`` que falhe, levanta
+        ``BackupError`` (fail-closed, nunca um relatório "ok").
         """
         uri = f"file:{backup_path}?mode=ro"
-        conn = sqlite3.connect(uri, uri=True)
-        conn.row_factory = sqlite3.Row
+        conn = None
         try:
+            conn = sqlite3.connect(uri, uri=True)
+            conn.row_factory = sqlite3.Row
             check = conn.execute("PRAGMA integrity_check").fetchone()[0]
             if check != "ok":
                 raise BackupError(
                     f"backup {backup_path.name}: integrity_check falhou "
                     f"({check})")
             rows_checked, mismatches, chain_ok, checkpoint_ok = \
-                self._run_checks(conn)
-            verdict = "ok" if (chain_ok and checkpoint_ok
-                               and not mismatches) else "falha"
+                self._run_checks(conn,
+                                 checkpoint_override=checkpoint_override)
+            verdict = _verdict_for(mismatches, chain_ok, checkpoint_ok)
             return IntegrityReport(
                 report_id=str(uuid.uuid4()),
                 checked_at=datetime.now(timezone.utc),
@@ -2011,8 +2513,13 @@ class Memory:
                 verdict=verdict,
                 created_at=datetime.now(timezone.utc),
             )
+        except sqlite3.Error as exc:
+            raise BackupError(
+                f"backup {backup_path.name} inválido ou ilegível: "
+                f"{exc}") from exc
         finally:
-            conn.close()
+            if conn is not None:
+                conn.close()
 
     def backup(self, phase: bool = False) -> Path:
         """Cria um snapshot verificado (§3.6).
@@ -2071,7 +2578,12 @@ class Memory:
             }
             sidecar_path = backup_path.with_suffix(".checkpoint.json")
             _atomic_write_json(sidecar_path, sidecar)
-            report = self._verify_backup_copy(backup_path)
+            # O backup verifica-se contra o checkpoint do próprio
+            # sidecar (a ponta que ele declara), não contra o último
+            # do manifesto/espelho vivo.
+            report = self._verify_backup_copy(
+                backup_path,
+                checkpoint_override=_sidecar_override(sidecar))
             if report.verdict != "ok":
                 backup_path.unlink(missing_ok=True)
                 sidecar_path.unlink(missing_ok=True)
@@ -2098,16 +2610,48 @@ class Memory:
                 path.unlink(missing_ok=True)
                 path.with_suffix(".checkpoint.json").unlink(missing_ok=True)
 
-    def restore(self, backup_path, reason: str = "") -> dict:
-        """Restaura um backup (§3.6, passos 1–6).
+    def _check_restore_gates(self, sidecar: dict) -> None:
+        """Gates de manifesto/espelho do restore (só leitura, B-10).
 
-        1. Para os escritores (fecha a conexão). 2. Preserva o
-        arquivo suspeito (renomeia, nunca apaga). 3. Copia o backup
-        sobre o arquivo vivo. 4. Verifica a ponta contra o
-        checkpoint do SIDECAR daquele backup (não contra o último
-        do manifesto). 5. Escreve um checkpoint pós-restauração
-        ANTES de retomar os appends. 6. Registra a restauração em
-        ``docs/memory_restores.md`` (fora do banco).
+        O checkpoint do sidecar deve existir no manifesto ou no
+        espelho; manifesto com entradas que o espelho não tem impede
+        a retomada. Levanta ``RestoreError``; nunca toca no banco
+        vivo. Chamado antes da cópia e re-conferido depois dela.
+        """
+        manifest = _load_json_file(self.manifest_path)
+        mirror = _load_json_file(self.mirror_path)
+        manifest_ids = {e["checkpoint_id"]
+                        for e in manifest.get("entries", [])}
+        mirror_ids = {e["checkpoint_id"]
+                      for e in mirror.get("entries", [])}
+        if manifest_ids - mirror_ids:
+            raise RestoreError(
+                "manifesto tem entradas que o espelho não tem — "
+                "não retomar; decisão humana (Kaua/Atlas)")
+        sidecar_id = sidecar.get("checkpoint_id")
+        if (sidecar_id is not None
+                and sidecar_id not in manifest_ids
+                and sidecar_id not in mirror_ids):
+            raise RestoreError(
+                "checkpoint do sidecar não existe nem no manifesto "
+                "nem no espelho — não retomar; decisão humana")
+
+    def restore(self, backup_path, reason: str = "") -> dict:
+        """Restaura um backup (§3.6, passos 0–6).
+
+        B-10 (Wave 2a): a verificação do backup acontece ANTES de
+        qualquer cópia (fail-closed). Ordem: 0. verifica o backup
+        (somente-leitura) contra o checkpoint do SIDECAR + gates de
+        manifesto/espelho — uma recusa aqui deixa o banco vivo
+        intacto e a Memory utilizável; 1. para os escritores (fecha
+        a conexão); 2. preserva o arquivo suspeito (renomeia, nunca
+        apaga); 3. copia o backup sobre o arquivo vivo; 4.
+        re-verifica a ponta copiada contra o sidecar (rede de
+        segurança); se a cópia falhar antes da verificação, o
+        suspeito é devolvido ao lugar do vivo; 5. escreve um
+        checkpoint pós-restauração ANTES de retomar os appends;
+        6. registra a restauração em ``docs/memory_restores.md``
+        (fora do banco).
 
         Se o checkpoint do sidecar não existir no manifesto,
         confere-se no espelho externo (o espelho prevalece). Se o
@@ -2121,12 +2665,37 @@ class Memory:
         if not sidecar_path.exists():
             raise RestoreError(
                 f"backup {backup_path.name} sem sidecar de checkpoint")
-        sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
+        try:
+            sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise RestoreError(
+                f"backup {backup_path.name}: sidecar inválido ou "
+                f"ilegível ({exc})") from exc
+
+        # Passo 0 (B-10) — verificar ANTES de copiar. Nada a partir
+        # daqui (até o passo 1) toca no banco vivo.
+        try:
+            pre_report = self._verify_backup_copy(
+                backup_path,
+                checkpoint_override=_sidecar_override(sidecar))
+        except BackupError as exc:
+            raise RestoreError(
+                f"backup {backup_path.name} recusado antes da cópia: "
+                f"{exc}") from exc
+        if pre_report.verdict != "ok":
+            raise RestoreError(
+                f"backup {backup_path.name}: a verificação prévia "
+                f"falhou ({len(pre_report.mismatches)} divergências); "
+                f"banco vivo intacto")
+        self._check_restore_gates(sidecar)
 
         # A4: o bloqueio EXCLUSIVO é exigido ANTES de tocar em qualquer
         # arquivo (ver _exclusive_restore_lock). Escritor concorrente
         # => RestoreError, sem tocar no banco vivo.
         with self._lock, self._exclusive_restore_lock():
+            suspect = None
+            suspect_preserved = False
+            verified_copy = False
             # Passo 1 — parar escritores.
             self._conn.close()
             # Passo 2 — preservar o suspeito (renomear, nunca apagar).
@@ -2136,6 +2705,7 @@ class Memory:
                 src = Path(str(self.db_path) + suffix)
                 if src.exists():
                     src.rename(Path(str(suspect) + suffix))
+            suspect_preserved = True
             # Passo 3 — copiar o backup sobre o arquivo vivo.
             shutil.copy2(str(backup_path), str(self.db_path))
             self._conn = sqlite3.connect(str(self.db_path),
@@ -2144,49 +2714,30 @@ class Memory:
             self._conn.execute("PRAGMA journal_mode=WAL")
             self._conn.execute("PRAGMA synchronous=FULL")
             self._conn.execute("PRAGMA foreign_keys=ON")
+            # I-49: o arquivo mudou; a ponta em cache não vale.
+            self._tip_cache = {}
             try:
-                # Passo 4 — verificar contra o checkpoint do sidecar.
+                # Passo 4 — verificar contra o checkpoint do sidecar
+                # (rede de segurança: é o mesmo arquivo já verificado
+                # no passo 0).
                 check = self._conn.execute(
                     "PRAGMA integrity_check").fetchone()[0]
                 if check != "ok":
                     raise RestoreError(
                         f"backup {backup_path.name}: integrity_check "
                         f"falhou ({check})")
-                override = {}
-                for table, info in sidecar.get("tables", {}).items():
-                    override[table] = {
-                        "table": table,
-                        "last_record_hash": info["last_record_hash"],
-                        "rows": info["rows"],
-                        "created_at": sidecar["created_at"],
-                    }
                 rows_checked, mismatches, chain_ok, _ = self._run_checks(
-                    self._conn, checkpoint_override=override)
+                    self._conn,
+                    checkpoint_override=_sidecar_override(sidecar))
                 if mismatches or not chain_ok:
                     raise RestoreError(
                         f"backup {backup_path.name}: a ponta restaurada "
                         f"diverge do checkpoint do sidecar "
                         f"({len(mismatches)} divergências)")
-                # O checkpoint do sidecar deve existir no manifesto
-                # ou no espelho; manifesto com entradas que o espelho
-                # não tem impede a retomada.
-                manifest = _load_json_file(self.manifest_path)
-                mirror = _load_json_file(self.mirror_path)
-                manifest_ids = {e["checkpoint_id"]
-                                for e in manifest.get("entries", [])}
-                mirror_ids = {e["checkpoint_id"]
-                              for e in mirror.get("entries", [])}
-                if manifest_ids - mirror_ids:
-                    raise RestoreError(
-                        "manifesto tem entradas que o espelho não tem — "
-                        "não retomar; decisão humana (Kaua/Atlas)")
-                sidecar_id = sidecar.get("checkpoint_id")
-                if (sidecar_id is not None
-                        and sidecar_id not in manifest_ids
-                        and sidecar_id not in mirror_ids):
-                    raise RestoreError(
-                        "checkpoint do sidecar não existe nem no manifesto "
-                        "nem no espelho — não retomar; decisão humana")
+                verified_copy = True
+                # Gates de manifesto/espelho, re-conferidos após a
+                # cópia (outro processo pode ter escrito neles).
+                self._check_restore_gates(sidecar)
                 # Passo 5 — checkpoint pós-restauração, ANTES de
                 # retomar os appends (a verificação do passo 4
                 # substitui o verify-first do checkpoint() aqui: o
@@ -2216,16 +2767,16 @@ class Memory:
                                   for e in entries]
                 self._append_entries(self.mirror_path, mirror_entries,
                                      with_publication=True)
-                self._append_entries(self.manifest_path, entries,
-                                     with_publication=False)
+                # M-13 (Wave 3/4): o manifesto carrega o campo como o
+                # espelho, e o vínculo de publicação preenche os DOIS
+                # arquivos (antes, só o espelho era preenchido e o
+                # verify seguinte dava "divergente").
+                self._append_entries(self.manifest_path, mirror_entries,
+                                     with_publication=True)
                 try:
                     commit_hash = self._git_commit_fn(
                         self.project_root, self.manifest_path, checkpoint_id)
-                    mirror_data = _load_json_file(self.mirror_path)
-                    for entry in mirror_data.get("entries", []):
-                        if entry.get("checkpoint_id") == checkpoint_id:
-                            entry["publication_commit"] = commit_hash
-                    _atomic_write_json(self.mirror_path, mirror_data)
+                    self._set_publication_commit(checkpoint_id, commit_hash)
                 except Exception as exc:  # noqa: BLE001 - git indisponível
                     state = self._load_state()
                     if checkpoint_id not in state.get("pending_commits", []):
@@ -2251,7 +2802,30 @@ class Memory:
                         "rows_checked": rows_checked,
                         "ok": True}
             except BaseException:
-                # Restauração falhou: o arquivo suspeito está
-                # preservado; a conexão fica fechada para inspeção.
-                self._conn.close()
+                # Restauração falhou. Se a cópia ainda NÃO foi
+                # verificada (passo 4), o suspeito é devolvido ao
+                # lugar do vivo e a conexão é reaberta sobre ele: a
+                # Memory continua utilizável com o banco de antes da
+                # tentativa. Se a cópia JÁ foi verificada (passo 4
+                # ok), o vivo é o backup íntegro — voltar ao suspeito
+                # (sabidamente corrompido) seria pior; não se desfaz.
+                try:
+                    self._conn.close()
+                except Exception:
+                    pass
+                if suspect_preserved and not verified_copy:
+                    for suffix in ("", "-wal", "-shm"):
+                        live = Path(str(self.db_path) + suffix)
+                        susp = Path(str(suspect) + suffix)
+                        if live.exists():
+                            live.unlink(missing_ok=True)
+                        if susp.exists():
+                            susp.rename(live)
+                    self._conn = sqlite3.connect(
+                        str(self.db_path), isolation_level=None)
+                    self._conn.row_factory = sqlite3.Row
+                    self._conn.execute("PRAGMA journal_mode=WAL")
+                    self._conn.execute("PRAGMA synchronous=FULL")
+                    self._conn.execute("PRAGMA foreign_keys=ON")
+                    self._tip_cache = {}
                 raise

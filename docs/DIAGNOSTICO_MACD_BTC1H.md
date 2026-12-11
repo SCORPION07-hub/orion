@@ -26,8 +26,9 @@
 
 ## Conclusão em uma frase
 
-O MACD não ganhou mais que o TrendRSI — **perdeu menos, por
-operar 5 vezes menos e segurar 5 vezes mais tempo** — e o
+O MACD não ganhou mais que o TrendRSI — **operou 5 vezes menos e
+segurou 5 vezes mais tempo, e quando perde, perde mais** (perda média
+−2,87% contra −1,25%; maior perda −13,12% contra −5,39%) — e o
 resultado positivo dele depende de 3 trades grandes: **sem os 3
 maiores ganhos, o P&L do desenvolvimento vira negativo
 (−2.913 contra +4.827)**. Nada aqui demonstra vantagem.
@@ -59,7 +60,10 @@ maiores ganhos, o P&L do desenvolvimento vira negativo
 
 1. **O lucro bruto é praticamente igual (20.447 vs 19.978).**
    Toda a diferença está nas perdas: o MACD perdeu 15.619 e o
-   TrendRSI 25.342. O MACD não venceu mais — perdeu menos.
+   TrendRSI 25.342 no agregado. O MACD não venceu mais — no
+   agregado perdeu menos em valor bruto, mas **quando perde, perde
+   mais** (perda média −2,87% contra −1,25%; maior perda −13,12%
+   contra −5,39%).
 2. **Frequência e duração.** O MACD fez 72 trades contra 379 do
    TrendRSI e segurou em mediana 108,5h contra 16h. O TrendRSI
    perde por mil cortes: 273 perdas, média de −1,25% cada. O
@@ -168,8 +172,13 @@ explique o resultado.** O TrendRSI tem o mesmo perfil (101 de
 - **Os dados não permitem confirmar** se o MACD repetiria o
   resultado em outro período — é exatamente o que o holdout
   (fechado) serviria para testar.
-- **O diagnóstico não reclassifica o MACD.** Veredito segue
-  INVESTIGAR; nenhuma vantagem declarada.
+- **O diagnóstico não reclassifica o MACD.** Veredito:
+  **INCONCLUSIVO (sem evidência)** — rebaixado de INVESTIGAR
+  (D-X10, Wave 3/4): o INVESTIGAR apoiava-se numa janela única
+  com PF 134,50, artefato de 2 perdas mínimas (§5), e nenhuma
+  reavaliação com mais janelas é possível sem holdout/forward,
+  ambos não autorizados. A investigação aguarda dados forward.
+  Nenhuma vantagem declarada.
 
 ## Entrega
 

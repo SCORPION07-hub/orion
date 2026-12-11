@@ -5,7 +5,6 @@ e uma cópia datada <SIMBOLO>_YYYY-MM-DD.csv.
 Nada é enviado para fora; só disco local.
 """
 from datetime import datetime, timezone
-from pathlib import Path
 
 import pandas as pd
 
@@ -39,10 +38,3 @@ def load_ohlcv(source, symbol):
     df = pd.read_csv(path, parse_dates=["timestamp"])
     df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
     return df
-
-
-def list_stored():
-    """Lista todos os CSVs armazenados."""
-    if not RAW_DIR.exists():
-        return []
-    return sorted(str(p.relative_to(RAW_DIR)) for p in RAW_DIR.rglob("*.csv"))

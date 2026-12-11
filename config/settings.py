@@ -18,7 +18,6 @@ CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", "900"))  # 15 minutos
 TIMEZONE = os.getenv("TIMEZONE", "America/Rio_Branco")
 MARKET_TIMEZONE = os.getenv("MARKET_TIMEZONE", "America/Sao_Paulo")
 
-# Janela de operação usada no Analisador BTC v1 (referência do projeto).
-# Não executa nada — só define o horário de análise.
-WINDOW_START_HOUR = int(os.getenv("WINDOW_START_HOUR", "11"))
-WINDOW_END_HOUR = int(os.getenv("WINDOW_END_HOUR", "17"))
+# M-04 (Wave 3/4, L1-TESTES): a janela 11h–17h era do Analisador BTC
+# v1, projeto separado — removida do ORION. Nenhum código de
+# produção do ORION usa essas constantes.

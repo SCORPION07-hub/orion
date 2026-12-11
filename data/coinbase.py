@@ -55,14 +55,3 @@ def fetch_ohlcv(symbol="BTC", granularity=3600, limit=100, start=None, end=None)
     df["timestamp"] = pd.to_datetime(df["timestamp"], unit="s", utc=True)
     df = df.sort_values("timestamp").tail(limit)
     return standardize(df, symbol, "coinbase")
-
-
-def fetch_price(symbol="BTC"):
-    """Preço spot atual (ticker). Só para conferência, não é OHLCV."""
-    product = PRODUCTS.get(str(symbol).upper())
-    if not product:
-        raise InvalidSymbol(f"Cripto não suportada: {symbol}")
-    resp = http.get(f"{BASE_URL}/products/{product}/ticker")
-    if resp.status_code != 200:
-        raise SourceUnavailable(f"Coinbase ticker {resp.status_code}")
-    return float(resp.json()["price"])

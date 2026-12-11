@@ -20,7 +20,7 @@ stdlib.
 """
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass, field, fields, is_dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -28,6 +28,7 @@ __all__ = [
     "FrozenDict",
     "canonical_json",
     "datetime64_to_iso",
+    "timedelta64_to_iso",
     "Costs",
     "MarketBar",
     "SeriesManifest",
@@ -48,9 +49,34 @@ __all__ = [
     "StrategyState",
     "PerformanceSnapshot",
     "HypothesisState",
+    "SEGMENTS",
+    "EVIDENCE_CLASSES",
 ]
 
 _GENESIS_HASH = "0" * 64
+
+# ---------------------------------------------------------------------------
+# Vocabulário de segmentos (P-08 / DH-F4.13, emenda aditiva, 10/12/2026)
+# ---------------------------------------------------------------------------
+# "desenvolvimento" | "validacao" | "holdout" | "forward". "forward" é o
+# segmento dos dados/experimentos após o congelamento (FASE4 §4.2.1:
+# timestamp estritamente maior que o instante de congelamento da
+# série, em docs/FREEZE_FORWARD_v1.json). A emenda é aditiva: nenhum
+# segmento existente muda de sentido; o laboratório continua
+# recusando "holdout" (o aceite de "forward" no lab é parte do
+# Especialista W1-B1). "forward" nunca entra nas tabelas de
+# desenvolvimento — a separação é por segmento.
+SEGMENTS = ("desenvolvimento", "validacao", "holdout", "forward")
+
+# Classes de evidência de um aprendizado (SAMP-1 §4.4.2, P-30):
+# "positiva" (IC > 0, R1c < 0,05, PF finito > 1, n >= 30),
+# "negativa" (IC inteiro abaixo do efeito mínimo A4, sem exigir
+# n >= 30 — P-31), "sem_poder" (IC inclui zero e não descarta o
+# efeito mínimo, ou testes em discordância), "sem_evidencia"
+# (bootstrap ausente — sem IC próprio, §4.4.3), "insuficiente"
+# (n < piso global 5, P-28 — sem global registrado, não há célula).
+EVIDENCE_CLASSES = ("positiva", "negativa", "sem_poder",
+                    "sem_evidencia", "insuficiente")
 
 
 def datetime64_to_iso(value: Any) -> str:
@@ -111,6 +137,86 @@ def datetime64_to_iso(value: Any) -> str:
     return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def _timedelta_to_iso(value: timedelta) -> str:
+    """timedelta -> duração ISO 8601 (string canônica, N2).
+
+    Forma determinística e exata até microssegundos, ex.:
+    ``timedelta(seconds=90)`` -> ``"P0DT0H1M30S"``. O sinal vai
+    na frente (``"-P0DT0H1M30S"`` para -90s). Componentes zero são
+    mantidos (``P{days}DT{hours}H{minutes}M{seconds}S``) para a
+    forma ser única.
+    """
+    total_us = ((value.days * 86400 + value.seconds) * 1_000_000
+                + value.microseconds)
+    sign = "-" if total_us < 0 else ""
+    total_us = abs(total_us)
+    days, rem = divmod(total_us, 86400_000_000)
+    seconds, micros = divmod(rem, 1_000_000)
+    hours, rem_s = divmod(seconds, 3600)
+    minutes, secs = divmod(rem_s, 60)
+    frac = f".{micros:06d}".rstrip("0") if micros else ""
+    return f"{sign}P{days}DT{hours}H{minutes}M{secs}{frac}S"
+
+
+def timedelta64_to_iso(value: Any) -> str:
+    """Converte np.timedelta64 para duração ISO 8601 (N2, Fase 3
+    Etapa 1).
+
+    O caminho genérico (``.item()``) é PERIGOSO para durações, como
+    era para datas (R4): ``[ns]`` devolve um inteiro (nanossegundos),
+    NaT devolve ``None`` (ausência silenciosa) e unidades sem
+    duração exata inventariam um valor. Por isso a conversão é
+    explícita — nada é convertido silenciosamente para um valor
+    incorreto:
+    - NaT -> ValueError (ausência, como o NaN).
+    - ns -> só se for exato em microssegundos (resto 0 ao dividir
+      por 1000); senão ValueError (perda de precisão).
+    - ps/fs/as -> ValueError (precisão sub-nanosegundo não é
+      representável em timedelta).
+    - Y/M -> ValueError (sem duração exata: o mês/ano não tem
+      número fixo de dias).
+    - us/ms/s/m/h/D/W -> a duração, exata; a ida-e-volta
+      (``np.timedelta64(td) == value``) garante que ``.item()``
+      não perdeu precisão.
+    """
+    import numpy as _numpy
+
+    if _numpy.isnat(value):
+        raise ValueError(
+            "np.timedelta64 NaT não pode ser persistido na memória: "
+            "é ausência de valor; use None para ausência")
+    unit, _ = _numpy.datetime_data(value)
+    if unit in ("Y", "M"):
+        raise ValueError(
+            f"np.timedelta64[{unit}] não pode ser persistido: a unidade "
+            f"não tem duração exata (converter inventaria um valor)")
+    if unit in ("ps", "fs", "as"):
+        raise ValueError(
+            f"np.timedelta64[{unit}] não pode ser persistido: precisão "
+            f"sub-nanosegundo não é representável em timedelta")
+    if unit == "ns":
+        total_ns = int(value.astype("timedelta64[ns]").astype(_numpy.int64))
+        if total_ns % 1000 != 0:
+            raise ValueError(
+                "np.timedelta64[ns] com precisão sub-microssegundo não "
+                "pode ser persistido sem perda de precisão")
+        return _timedelta_to_iso(timedelta(microseconds=total_ns // 1000))
+    if unit not in ("us", "ms", "s", "m", "h", "D", "W"):
+        raise ValueError(
+            f"np.timedelta64[{unit}] não pode ser persistido: unidade "
+            f"não suportada pela conversão canônica")
+    td = value.item()
+    if not isinstance(td, timedelta):
+        raise ValueError(
+            f"np.timedelta64[{unit}] não pode ser persistido: .item() "
+            f"não devolveu timedelta ({td!r})")
+    if _numpy.timedelta64(td) != value:
+        raise ValueError(
+            f"np.timedelta64[{unit}] não pode ser persistido sem perda "
+            f"de precisão na conversão")
+    return _timedelta_to_iso(td)
+
+
 def _canonical_value(value: Any) -> Any:
     """Normaliza um valor para a forma canônica (antes do JSON)."""
     # Tipos NumPy (Atlas, 07/12/2026): escalares numpy (np.int64,
@@ -129,9 +235,25 @@ def _canonical_value(value: Any) -> Any:
         # datetime64_to_iso) — é interceptado antes.
         if isinstance(value, _numpy.datetime64):
             return datetime64_to_iso(value)
+        # N2: np.timedelta64 também NÃO passa pelo .item() genérico
+        # (ver timedelta64_to_iso) — [ns] devolveria um inteiro e
+        # NaT devolveria None.
+        if isinstance(value, _numpy.timedelta64):
+            return timedelta64_to_iso(value)
         if isinstance(value, _numpy.generic):
             return _canonical_value(value.item())
         return value
+    # N1: -0.0 -> 0.0. O SQLite grava -0.0 como 0.0 em REAL, mas o
+    # json.dumps distingue ("-0.0" != "0.0"): sem normalizar aqui, o
+    # hash calculado na escrita diverge do recalculado na verificação
+    # e a cadeia quebra. A normalização vale também para floats
+    # aninhados (o ramo numpy acima recai aqui via .item()).
+    if isinstance(value, float):
+        if value == 0.0:
+            return 0.0
+        return value
+    if isinstance(value, timedelta):
+        return _timedelta_to_iso(value)
     if isinstance(value, datetime):
         dt = value
         if dt.tzinfo is None:
@@ -143,6 +265,16 @@ def _canonical_value(value: Any) -> Any:
         return {k: _canonical_value(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [_canonical_value(v) for v in value]
+    if isinstance(value, (set, frozenset)):
+        # M-16 (Wave 3): `set`/`frozenset` não tem ordem — a forma
+        # canônica ordena os elementos pelo seu próprio JSON
+        # canônico, para que a mesma coleção tenha sempre o mesmo
+        # hash, qualquer que seja a ordem de inserção.
+        canonicos = [_canonical_value(v) for v in value]
+        return sorted(
+            canonicos,
+            key=lambda v: json.dumps(v, sort_keys=True,
+                                     ensure_ascii=False))
     if is_dataclass(value) and not isinstance(value, type):
         return {f.name: _canonical_value(getattr(value, f.name))
                 for f in fields(value)}
@@ -170,8 +302,27 @@ def canonical_json(obj: Any) -> str:
                       separators=(",", ":"), ensure_ascii=False)
 
 
+_FROZEN_SCALAR_TYPES = frozenset(
+    {str, int, float, bool, datetime, type(None)})
+"""Tipos escalares imutáveis (I-49): ``type()`` exato — subclasses
+(ex.: ``pd.Timestamp``, ``IntEnum``, ``np.float64``) NÃO entram e
+seguem o caminho antigo, que as devolve inalteradas no final."""
+
+
 def _freeze_value(value: Any) -> Any:
-    """Congela um valor profundamente: list -> tuple, dict -> FrozenDict."""
+    """Congela um valor profundamente: list -> tuple, dict ->
+    FrozenDict, set -> frozenset (M-16).
+
+    Caminho rápido (I-49): escalares imutáveis já estão congelados —
+    sem ele, cada campo escalar de cada contrato pagava 5
+    ``isinstance`` + 1 ``is_dataclass`` por construção (em
+    ``build_contexts`` são 10 campos × ~20 mil linhas). O retorno é
+    o MESMO objeto — sem mudança de semântica, de congelamento, de
+    hash ou de JSON canônico (o caminho antigo também devolvia o
+    próprio valor no final para esses tipos).
+    """
+    if type(value) in _FROZEN_SCALAR_TYPES:
+        return value
     if isinstance(value, FrozenDict):
         return value
     if isinstance(value, Mapping):
@@ -180,6 +331,12 @@ def _freeze_value(value: Any) -> Any:
         return tuple(_freeze_value(v) for v in value)
     if isinstance(value, tuple):
         return tuple(_freeze_value(v) for v in value)
+    if isinstance(value, (set, frozenset)):
+        # M-16 (Wave 3): `set` congela para `frozenset`, com os
+        # elementos congelados recursivamente — sem este ramo, um
+        # `set` caía no `return value` sem congelar (mutável dentro
+        # de um contrato "congelado", e sem hash definido).
+        return frozenset(_freeze_value(v) for v in value)
     if is_dataclass(value) and not isinstance(value, type):
         _deep_freeze(value)
         return value
@@ -375,7 +532,7 @@ class EvaluationRecord(_FrozenContract):
     strategy_version: str
     symbol: str
     timeframe: str
-    segment: str            # "desenvolvimento" | "validacao" | "holdout"
+    segment: str            # ver SEGMENTS ("desenvolvimento" | "validacao" | "holdout" | "forward")
     method: str             # "backtest" | "walk_forward" | "walk_forward_lab"
     warm_up: int
     min_warm_up: int | None
@@ -422,6 +579,25 @@ class LearningRecord(_FrozenContract):
     evidence_refs: tuple    # tuple[str, ...] — evaluation_id / trade_id que sustentam
     confidence: str         # "baixa" | "media" | "alta"
     created_at: datetime
+    # P-30 (SAMP-1 §4.4.5, via i): classe de evidência do aprendizado
+    # — "positiva" | "negativa" | "sem_poder" | "sem_evidencia" |
+    # "insuficiente" (n < piso 5, P-28). A classe é dado que decide
+    # comportamento de consumidores; por isso vive num campo, não
+    # numa substring do statement (o modo de falha do B5 era ler
+    # texto sem campo). None = legado, não classificado: as
+    # construções antigas (engine/evolution/scripts) sem o campo
+    # continuam válidas. A persistência na tabela `learnings`
+    # (core/memory.py) ainda não tem a coluna — cabe ao dono da
+    # memória; o campo aqui é o contrato, não a migração.
+    evidence_class: str | None = None
+
+    def __post_init__(self) -> None:
+        _deep_freeze(self)
+        if (self.evidence_class is not None
+                and self.evidence_class not in EVIDENCE_CLASSES):
+            raise ValueError(
+                f"evidence_class inválida: {self.evidence_class!r} "
+                f"(esperado um de {EVIDENCE_CLASSES} ou None)")
 
 
 # ---------------------------------------------------------------------------
@@ -502,7 +678,7 @@ class ExperimentRecord(_FrozenContract):
     experiment_id: str      # UUID
     hypothesis_id: str | None  # None = avaliação avulsa sem hipótese
     method: str             # "backtest" | "walk_forward" | "walk_forward_lab"
-    segment: str            # "desenvolvimento" | "validacao" | "holdout"
+    segment: str            # ver SEGMENTS ("desenvolvimento" | "validacao" | "holdout" | "forward")
     costs: Costs
     family_m: int | None    # nº de combinações m, declarado antes; a família controlada tem tamanho 2m (§5.7)
     git_commit: str
@@ -522,7 +698,7 @@ class AnalysisReport(_FrozenContract):
     strategy_version: str | None
     symbol: str
     timeframe: str
-    segment: str            # "desenvolvimento" | "validacao" | "holdout"
+    segment: str            # ver SEGMENTS ("desenvolvimento" | "validacao" | "holdout" | "forward")
     summary: str            # conclusão descritiva, sem veredito automático
     findings: tuple         # tuple[str, ...] — achados, um por linha
     evaluation_ids: tuple   # tuple[str, ...] — avaliações que sustentam
@@ -543,7 +719,10 @@ class IntegrityReport(_FrozenContract):
     mismatches: tuple       # tuple[str, ...] — descrições; vazio = sem divergência
     chain_ok: bool          # cadeia de hashes íntegra em todas as tabelas
     checkpoint_ok: bool     # ponto do checkpoint presente e válido na cadeia; manifesto confere com o espelho
-    verdict: str            # "ok" | "falha" — fato fixado na criação, nunca muda (§2.16, nota)
+    verdict: str            # "ok" | "divergente" | "falha" — "ok" só com
+                            # zero divergências; "divergente" = só
+                            # divergências recuperáveis (I-24, NOVO-1);
+                            # fato fixado na criação, nunca muda (§2.16, nota)
     created_at: datetime
 
 
@@ -608,7 +787,7 @@ class PerformanceSnapshot(_FrozenContract):
     strategy_version: str
     symbol: str
     timeframe: str
-    segment: str
+    segment: str            # ver SEGMENTS ("desenvolvimento" | "validacao" | "holdout" | "forward")
     n_trades: int
     total_return: float | None
     profit_factor: float | None

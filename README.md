@@ -2,104 +2,95 @@
 
 ORION é um analista financeiro em Python. Ele **só analisa** — não executa
 operações financeiras nem movimenta dinheiro. Apresenta sinais fundamentados
-para o usuário decidir.
+para o usuário decidir, e sabe ficar de fora quando não há vantagem.
 
 Mercados: criptomoedas, ações da B3 e FIIs.
 
-## Fase 1 — Preparação do ambiente e estrutura inicial (concluída)
+## Objetivo atual
 
-Esta etapa cria **somente** a preparação e a estrutura. Não inclui indicadores,
-estratégias, backtesting nem coleta de dados — isso fica para etapas próprias.
+**Vantagem estatística sustentável, com risco controlado e resultados
+verificáveis** — medida por backtest, walk-forward, R1 e bootstrap, com
+custos e slippage. Não é uma meta de taxa de acerto: nenhuma porcentagem
+(80%, 90%, 100%) é prometida nem tratada como meta.
 
-## Etapa 2 — Coleta de dados (concluída)
+**Veredito científico (11/12/2026):** o ORION ainda **não demonstra
+vantagem estatística** — o seletor decide `ficar_de_fora` em 7/7
+recomendações (BTC 1h/1d, ETH 1d, PETR4, VALE3, HGLG11, MXRF11 1d).
+O motor é íntegro e detectaria vantagem se existisse (os testes provam
+aprovação com célula sintética que passa em todos os critérios).
+Detalhes em `docs/FASE3_REAUDITORIA_FINAL_2.md`.
 
-Só coleta. Sem indicadores, sem estratégias, sem alterar o Analisador BTC v1.
+## Estado do projeto (11/12/2026)
 
-- Cripto: Coinbase Exchange API pública (`BTC-USD`, `ETH-USD`, candles 1h)
-- B3 / FIIs: Yahoo Finance (primária, 1h) → Brapi (fallback, diário)
-- Cache de 15 minutos em `storage/cache/`, TTL 900s
-- Padronização: `timestamp UTC, symbol, open, high, low, close, volume, source`
-- Tratamento de erros: retry com backoff, 429 → `RateLimited`,
-  5xx/rede → `SourceUnavailable`, símbolo inválido → `InvalidSymbol`
-- Armazenamento local: `storage/raw/<fonte>/<SIMBOLO>_latest.csv`
-- Testes: 25 no total (7 de estrutura + 18 de dados), todos com mock + verificação ao vivo
+- **Fase 3 concluída (11/12/2026):** inventário de 120 linhas
+  (`docs/FASE3_INVENTARIO_CONSOLIDADO.md`) — 119 corrigidos, I-33 corrigido
+  em código (execução literal pendente de dados forward, decisão D-X26),
+  I-38 fora de escopo decidido; 0 defeitos conhecidos pendentes. A 2ª
+  re-auditoria independente não encontrou mascaramento
+  (`docs/FASE3_REAUDITORIA_FINAL_2.md`). As decisões P-01–P-52 e
+  D-X1–D-X29 foram tomadas pela Debi sob autorização geral do Kauã e
+  aguardam revisão do Atlas. Fase 4 e B0 (opções binárias) **não
+  autorizadas**.
+- Núcleo de inteligência: memória central SQLite append-only com cadeia de
+  hashes (`core/memory.py`), contratos imutáveis (`core/contracts.py`),
+  governança por aprovações (`core/governance.py`), biblioteca de estratégias
+  (`core/library.py`), laboratório, seletor, motor de aprendizado, monitor e
+  evolução (`learning/`).
+- Dados: Coinbase (cripto), Brapi (B3/FIIs, com token) e Yahoo (fallback).
+  O holdout `storage/history_4y/` é **fechado** — nenhuma leitura sem
+  `HoldoutSession`.
+- Painel visual (somente leitura): Streamlit + Plotly em `dashboard/`,
+  acesso em `localhost:8501`.
 
-Limitações verificadas em 06/12/2026:
-- Yahoo é instável: retornou 429 em 05/12 e em `query2` em 06/12; `query1` funcionou.
-- Volume do Yahoo na última vela horária veio 0 — dado incompleto de fechamento.
-- Stooq foi descartado: exige verificação por JavaScript e não devolve CSV via requests.
-- Brapi sem token só libera PETR4, MGLU3, VALE3 e ITUB4; FIIs precisam de token grátis (`BRAPI_TOKEN` no `.env`).
-- B3/FIIs com dados até 04/12 (sexta) — 06/12 é domingo, mercado fechado.
+## Fase 6 — Sistema integrado em simulação (11/12/2026)
 
-## Etapa 3 — Indicadores técnicos (concluída)
+A Fase 6 integrou o fluxo completo **fonte de dados → validação →
+contexto/regime → estratégias → probabilidade → expectativa → risco →
+decisão CALL/PUT/AGUARDAR → registro → monitoramento → painel**, no novo
+pacote `sistema/` reusando o motor `binary/` como está, e conectou o
+painel a ele (página **Sistema Integrado**). É **somente simulação**:
+sem dinheiro real, sem ordens, sem corretora, holdout intocado e Fase 5
+encerrada **INCONCLUSIVA** somente leitura histórica.
 
-Só indicadores. Sem estratégias, sem sinais de compra/venda, sem alterar o Analisador BTC v1.
+> **Sistema funcional ≠ estratégia lucrativa.** Rentabilidade **não**
+> está comprovada e o estimador de probabilidade não é calibrado — por
+> isso o motor responde **AGUARDAR**. Nenhum número de simulação é
+> promessa de lucro.
 
-- EMA 9 e EMA 21 (`indicators/trend.py`, `ewm(span, adjust=False)`)
-- RSI 14 de Wilder (`indicators/momentum.py`)
-- MACD 12/26/9 (`indicators/trend.py`)
-- Volume: SMA 20, volume_ratio, OBV e VWAP (`indicators/volume.py`)
-- Validação (`indicators/validation.py`, mínimo 35 linhas): rejeita dados
-  insuficientes, coluna ausente, NaN no close, timestamps duplicados/fora
-  de ordem, símbolos ou fontes misturados. Volume zero vira aviso
-  `volume_zero` + coluna `volume_zero`, nunca é tratado como válido.
-- `compute_all(df)` preserva `timestamp`, `symbol` e `source` e devolve
-  o DataFrame original + 11 colunas de indicadores. Sem coluna de sinal.
-- Testes: 53 no total (25 anteriores + 28 de indicadores), todos passaram.
+Comandos principais (na raiz, após instalar o `requirements.txt`):
 
-Verificação ao vivo em 06/12 (dados reais armazenados na Etapa 2):
-- BTC (Coinbase, 100 linhas): EMA9 45.851,88 / EMA21 45.096,37 / RSI 64,7 / MACD 523,79
-- PETR4 (Yahoo, 36 linhas): EMA9 41,57 / EMA21 41,56 / RSI 53,6 / MACD -0,02 — aviso: 2 linhas com volume 0
-- HGLG11 (Yahoo, 36 linhas): EMA9 142,68 / EMA21 143,13 / RSI 38,5 / MACD -0,62 — aviso: 3 linhas com volume 0
+```bash
+.venv/bin/python -m sistema status      # snapshot somente leitura
+.venv/bin/python -m sistema analisar    # mercado atual (Coinbase), registra a decisão
+.venv/bin/python -m sistema simular --fonte sintetico --seed 42 --n 1500
+.venv/bin/python -m sistema verificar   # integridade do registro
+.venv/bin/streamlit run dashboard/app.py --server.port 8501 --server.address localhost
+```
 
-Limitação encontrada (cobertura de FIIs):
-- Brapi com `range=5d` devolve só 4 linhas diárias — insuficiente para
-  RSI/MACD (mínimo 35). O `compute_all` rejeita corretamente.
-  Para resolver, será preciso ampliar o range da Brapi (ex.: 6 meses)
-  e/ou usar token grátis para FIIs — isso é ajuste de dados, fora do
-  escopo da Etapa 3, proposto para a próxima revisão.
+Arquitetura real: [`docs/FASE6_ARQUITETURA.md`](docs/FASE6_ARQUITETURA.md).
+Relatório final consolidado (testes, ponta a ponta, recuperação,
+desempenho, critérios): [`docs/FASE6_RELATORIO_FINAL.md`](docs/FASE6_RELATORIO_FINAL.md).
+Uso do painel: [`dashboard/README.md`](dashboard/README.md).
 
-## Etapa 4 — Estratégias de análise (concluída)
+## Como rodar
 
-Só estratégias e backtesting. Sinais são só análise, nada é executado.
-Sem alterar o Analisador BTC v1. Sem módulo de risco completo.
-
-- `strategies/base.py`: sinal BUY / SELL / WAIT, sem lookahead.
-- `strategies/trend_rsi.py`: BUY se EMA9 > EMA21 e 30 < RSI14 < 70 e
-  volume_ratio >= 0,5; SELL se EMA9 < EMA21; senão WAIT.
-- `strategies/macd.py`: BUY no cruzamento do MACD para cima do sinal
-  com MACD > 0; SELL no cruzamento para baixo com MACD < 0.
-- `strategies/backtest.py`: long-only, sem alavancagem e sem short.
-  Sinal na linha i executa no close da linha i+1. Métricas: retorno,
-  nº de trades, taxa de acerto, drawdown máximo, capital final e
-  buy-and-hold. Validação 70/30 cronológica (in-sample / out-of-sample).
-- Testes: 68 no total (53 anteriores + 15 de estratégias), todos passaram.
-  Correção feita: o pandas truncava membros str-Enum em Series — sinais
-  agora usam strings simples ("BUY"/"SELL"/"WAIT").
-
-Verificação ao vivo em 06/12 (capital inicial US$ 10.000 / R$ 10.000):
-- BTC 300h Coinbase, TrendRSI: 4 trades, 25% acerto, +1,45%, DD 4,71%,
-  vs buy-and-hold -22,98%. MACD: 1 trade, 0%, -4,71%.
-- PETR4 6 meses diário Yahoo, TrendRSI: 1 trade, +15,89% no total,
-  mas in-sample +33,62% e out-of-sample -19,05% — divergência forte.
-  MACD: 2 trades, -11,71%, DD 32,05%.
-- HGLG11 6 meses, TrendRSI: 2 trades, 50%, +1,00%, DD 7,93%.
-  MXRF11: 2 trades, 0%, -5,56%.
-- Último sinal: BTC WAIT, PETR4 SELL, HGLG11 SELL, MXRF11 SELL.
-
-Conclusão honesta: nenhuma estratégia chega perto de 80% de acerto
-nesta amostra — pouquíssimos trades (1–4) e out-of-sample instável.
-Meta de 80%/90% continua experimental, não atingida.
-
-## Como rodar (VS Code, na sua máquina)
+Ambiente canônico: o `python3` do sistema (Python 3.12.3, numpy 1.26.4,
+pandas 2.1.4 — pinados em `requirements.txt`). O `.venv/` está sincronizado
+com os mesmos pins; os testes rodam nos dois intérpretes.
 
 ```bash
 cd orion
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-python -m unittest discover -s tests -v
+python3 -m unittest discover -s tests
+```
+
+Suíte completa na Fase 3: **1.128 testes, OK** (relatório em
+`docs/FASE3_RELATORIO_TESTES_FINAL.md`). Com a Fase 6: **1.306 testes,
+OK** em 353,6 s no `.venv` (11/12/2026; ver `docs/FASE6_RELATORIO_FINAL.md`).
+
+Para o painel (Streamlit):
+
+```bash
+.venv/bin/streamlit run dashboard/app.py
 ```
 
 ## Estrutura
@@ -107,15 +98,47 @@ python -m unittest discover -s tests -v
 ```
 orion/
   config/       # configurações gerais e lista de ativos (sem segredos)
-  core/         # núcleo inteligente (futuro)
-  data/         # coleta e armazenamento (etapa própria, futura)
-  indicators/   # RSI, MACD, médias móveis (futuro)
-  strategies/   # estratégias e backtesting (futuro)
-  risk/         # risco e retorno (futuro)
-  dashboard/    # painel Streamlit (futuro)
-  reports/      # relatórios (futuro)
-  tests/        # testes
+  core/         # núcleo inteligente: contratos, memória, governança, biblioteca
+  data/         # coleta, cache e armazenamento (Coinbase, Brapi, Yahoo)
+  indicators/   # RSI, MACD, médias móveis, volume
+  strategies/   # estratégias e backtesting
+  learning/     # laboratório, seletor, motor, monitor, evolução
+  risk/         # gerenciamento de risco
+  sistema/      # Fase 6: sistema integrado de análise/simulação + CLI
+  dashboard/    # painel Streamlit (clássicas somente leitura; Sistema Integrado em simulação)
+  reports/      # relatórios
+  scripts/      # scripts de operação (one-shots executados vivem em scripts/arquivo/)
+  tests/        # testes (unittest, stdlib)
+  docs/         # desenho, decisões, auditorias e relatórios
+  evidencias/   # logs de suíte e JSONs de carga (versionados deliberadamente)
+  storage/      # dados locais (fora do git, exceto storage/forward/)
 ```
+
+## Histórico breve
+
+- **Etapa 1 — Preparação (06/12/2026):** estrutura inicial, sem indicadores,
+  estratégias, backtesting nem coleta de dados.
+- **Etapa 2 — Coleta de dados (06/12/2026):** Coinbase 1h (BTC/ETH), Yahoo
+  (B3/FIIs) → Brapi (fallback diário); cache de 15 minutos em `storage/cache/`;
+  padronização `timestamp UTC, symbol, open, high, low, close, volume, source`.
+  Limitações verificadas: Yahoo instável (429) e volume zero na última vela;
+  Brapi sem token só libera PETR4, MGLU3, VALE3 e ITUB4.
+- **Etapa 3 — Indicadores (06/12/2026):** EMA 9/21, RSI 14 de Wilder,
+  MACD 12/26/9, SMA 20 de volume, volume_ratio, OBV e VWAP; validação
+  (mínimo 35 linhas) e `compute_all(df)` com 11 colunas de indicadores.
+- **Etapa 4 — Estratégias (06/12/2026):** TrendRSI e MACD com backtesting
+  long-only, sem alavancagem e sem short. Conclusão honesta da época:
+  nenhuma estratégia chegou perto de 80% de acerto na amostra (1–4 trades,
+  out-of-sample instável) — a meta de 80%/90% foi abandonada como objetivo
+  e substituída por vantagem estatística sustentável (ver acima).
+- **Fase 2 — Núcleo de inteligência (07–08/12/2026):** memória append-only,
+  contratos, governança e biblioteca de estratégias.
+- **Fase 3 — Correção (10–11/12/2026, concluída):** auditoria de
+  consolidação (112 problemas) + inventário de 120 linhas; correção por
+  ondas com testes, sem holdout, sem dinheiro real e sem execução
+  automática. Resultado: 119/120 corrigidos + I-33 em código + I-38 fora
+  de escopo; suíte de 1.128 testes OK; veredito científico inalterado
+  (sem vantagem demonstrada, 7/7 `ficar_de_fora`).
 
 ## Regras do projeto
 
@@ -123,5 +146,7 @@ orion/
 - Sem Binance API e sem CCXT.
 - Sem serviços pagos sem autorização.
 - Segredos só em `.env` (nunca commitado). Use `.env.example` como modelo.
-- Meta experimental: 80% e depois 90% de precisão, medida por backtest
-  e validação fora da amostra. Nenhuma porcentagem é garantida.
+- Sem dinheiro real, sem corretoras, sem ordens, sem execução automática.
+- Holdout fechado: nenhuma leitura de `storage/history_4y/` sem sessão.
+- Nenhuma mudança silenciosa de critério; nenhuma evidência inventada.
+- Preferir ficar de fora a operar sem vantagem.

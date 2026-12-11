@@ -191,6 +191,11 @@ construção**. O que mudou foi o registro: 3 documentos novos e a revisão inte
   Candidatos próximos, todos descartáveis: Analisador BTC 54% em 30 dias (fora do
   ORION); ORION com 100% só em amostras de 1–2 trades. **Não inventar os dados;
   a pendência continua com o Atlas.**
+  **Veredito (Wave 2c, 11/12/2026 — decisão do coordenador):
+  ENCERRADO — o experimento não existe: busca exaustiva Wave 2b,
+  10/12/2026 (docs/FASE3_EXPERIMENTO_90_PROVA.md). A busca do
+  Especialista 3 (acima) e a busca exaustiva da Wave 2b convergem;
+  a pendência de "localizar" está fechada.**
 - **Alegação de Kauã ("resolveu o problema das estratégias") — não verificada.**
   Nenhum traço no repositório: nenhum commit em `strategies/` ou `learning/` após
   08/12/2026, nenhuma avaliação/hipótese no banco após 08/12/2026, nenhuma

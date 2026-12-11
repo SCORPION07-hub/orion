@@ -1,13 +1,18 @@
 """Núcleo inteligente do ORION (Fase 2 — memória central).
 
-Módulos implementados nesta fase: ``contracts`` (C1–C15),
-``memory`` (memória central SQLite append-only), ``governance``
-(aprovações por escopo) e ``library`` (biblioteca de estratégias).
+Módulos deste pacote: ``contracts`` (C1–C15), ``memory`` (memória
+central SQLite append-only), ``governance`` (aprovações por escopo)
+e ``library`` (biblioteca de estratégias).
 
-Os demais módulos do desenho (coletor, contextualizador, registro
-de operações, analisador, motor de aprendizado, laboratório,
-seletor) e os adaptadores A1–A7 são Fases 3+ e não existem ainda.
-O módulo ``risk`` NÃO é integrado (D6).
+Os demais pacotes do desenho existem no repositório: ``data/``
+(coleta e armazenamento), ``indicators/`` (indicadores),
+``strategies/`` (estratégias e backtesting), ``learning/``
+(laboratório, seletor, motor de aprendizado, monitor e evolução),
+``risk/`` (gerenciamento de risco), ``dashboard/`` (painel
+Streamlit) e ``reports/`` (relatórios). Este ``__init__`` reexporta
+só a superfície do núcleo (`Memory`, `authorize`, `require` e as
+funções da biblioteca); os demais pacotes são importados pelos
+seus próprios caminhos.
 """
 from .contracts import *  # noqa: F401,F403
 from .governance import SCOPES, authorize, require  # noqa: F401

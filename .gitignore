@@ -4,10 +4,31 @@
 __pycache__/
 *.py[cod]
 
-# Dados locais — storage/ fica fora do pacote data/ (código)
-storage/
+# Dados locais — storage/ fica fora do pacote data/ (código).
+# Exceção (P-07 / DH-F4.8): storage/forward/ é versionado (lotes
+# imutáveis como fonte de verdade). As negações vêm POR ÚLTIMO:
+# uma regra posterior anula a anterior, então *.csv/*.parquet
+# (que também valeriam sob forward/) precisam vir antes delas.
+storage/*
 *.csv
 *.parquet
+*.sqlite
+*.log
+!storage/forward/
+!storage/forward/**
+
+# Evidências — decisão D-X12 (Wave 3/4, M-19): `evidencias/` é
+# VERSIONADO deliberadamente (pacote forward, F4-BASE: logs de
+# suíte + JSONs de carga que quem clona o repo confere sem rodar
+# nada). NÃO ignorar `evidencias/`. As demais evidências de
+# execução NÃO são versionadas (regras próprias abaixo — não
+# dependem só do `storage/*` acima):
+storage/reports/
+storage/memory/
+storage/raw/
+storage/cache/
+storage/history/
+storage/history_4y/
 
 # Editor / SO
 .vscode/

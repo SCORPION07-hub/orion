@@ -1,8 +1,11 @@
 """Módulo A — Visão Geral. Central de Controle Visual do ORION.
 
-Painel SOMENTE LEITURA: nenhuma ação aqui executa operações, escreve no
-banco ou toca no holdout. Todos os dados vêm de dashboard.data_access.
-Se um dado vier None/vazio, a página mostra "Dados indisponíveis".
+Esta página é SOMENTE LEITURA: nenhuma ação aqui executa operações,
+escreve no banco ou toca no holdout. (A página Sistema Integrado,
+Fase 6, registra decisões de simulação no registry do sistema —
+também sem ordens/corretora.) Todos os dados desta página vêm de
+dashboard.data_access. Se um dado vier None/vazio, a página mostra
+"Dados indisponíveis".
 """
 
 import sys
@@ -45,18 +48,22 @@ st.markdown(
 st.title("ORION")
 st.subheader("Intelligent Market Analysis System")
 st.markdown(
-    "**SOMENTE LEITURA — sem execução.** Este painel apenas consulta o "
-    "banco e os arquivos do projeto. Nenhuma operação é executada, nenhum "
-    "dado é alterado e o holdout (`storage/history_4y/`) está excluído."
+    "**Esta página é somente leitura — sem execução de operações.** "
+    "Ela apenas consulta o banco e os arquivos do projeto. A página "
+    "Sistema Integrado (Fase 6) registra decisões de **simulação** no "
+    "registry do sistema, mas nenhuma página executa ordens, fala com "
+    "corretora ou toca o holdout (`storage/history_4y/`), que está "
+    "excluído. Rentabilidade não comprovada."
 )
 
 with st.sidebar:
     st.header("Central de Controle")
     st.markdown("**Módulo A — Visão Geral** (esta página)")
     st.markdown(
-        "Módulos B–G em construção:\n"
+        "Páginas (menu lateral):\n"
         "- B · Mercado\n- C · Inteligência e Sinais\n- D · Estratégias\n"
-        "- E · Aprendizado\n- F · Gestão de Risco\n- G · Auditoria"
+        "- E · Aprendizado\n- F · Gestão de Risco\n- G · Auditoria\n"
+        "- Sobre\n- Sistema Integrado (Fase 6, simulação)"
     )
     st.divider()
     if st.button("Atualizar dados"):
@@ -190,11 +197,11 @@ st.header("Alertas importantes")
 st.markdown(
     f"<div class='orion-alert'><strong>⚠ B5 — 14 aprendizados comprometidos "
     f"em aberto</strong> ({audit['b5_open']}/14, nenhuma errata executada). "
-    f"Ver Módulo G — Auditoria (em construção).</div>"
+    f"Ver a página Auditoria.</div>"
     f"<div class='orion-alert'><strong>⚠ E1 — identidade do experimento "
     f"não cobre N, m e tamanhos do walk-forward</strong> "
     f"(bloqueador aberto: {'sim' if audit['e1_open'] else 'não'}). "
-    f"Ver Módulo G — Auditoria (em construção).</div>"
+    f"Ver a página Auditoria.</div>"
     f"<div class='orion-alert'><strong>⚠ Auditoria de consolidação "
     f"(10/12/2026): {audit['total']} problemas</strong> — "
     f"{audit['blockers']} bloqueadores, {audit['important']} importantes, "
@@ -202,7 +209,7 @@ st.markdown(
     f"{audit['new']} novos); {audit['decisions_pending']} decisões "
     f"pendentes (P-01–P-52); {audit['upgrades_not_started']} upgrades não "
     f"iniciados. Fonte: {audit['source']}. "
-    f"Ver Módulo G — Auditoria (em construção).</div>",
+    f"Ver a página Auditoria.</div>",
     unsafe_allow_html=True,
 )
 

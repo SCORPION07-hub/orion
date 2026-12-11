@@ -24,7 +24,6 @@ Importação (para os outros construtores):
 from __future__ import annotations
 
 import csv
-import functools
 import json
 import sqlite3
 import subprocess
@@ -266,8 +265,9 @@ def get_module_status() -> list[dict]:
                 "name": "dashboard",
                 "status": "operacional",
                 "detail": (
-                    "Central de Controle Visual v1 em construção — Módulo A "
-                    "(Visão Geral) entregue; páginas B–G pendentes."
+                    "Central de Controle Visual — Visão Geral e páginas "
+                    "B–G entregues; página Sistema Integrado (Fase 6) "
+                    "conectada ao pacote sistema/ em modo simulação."
                 ),
             },
         ]

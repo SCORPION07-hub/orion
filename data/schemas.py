@@ -28,10 +28,3 @@ def standardize(df, symbol, source):
     out["source"] = str(source)
     out = out.sort_values("timestamp").drop_duplicates(subset=["timestamp"], keep="last")
     return out[COLUMNS].reset_index(drop=True)
-
-
-def empty_df(symbol, source):
-    """DataFrame vazio no formato padrão (para falhas controladas)."""
-    df = pd.DataFrame(columns=COLUMNS)
-    df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
-    return df

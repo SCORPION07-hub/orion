@@ -11,7 +11,9 @@ Limitação verificada em 06/12/2026:
   desde 06/12/2026) e chega às requisições pelo helper do conector
   (~/workspace/custom-connectors/custom.brapi/bin/brapi_quote.py).
   `fetch_ohlcv` ainda aceita BRAPI_TOKEN do ambiente para a
-  reprodução da coleta de 2 anos — nunca commite o token.
+  reprodução da coleta de 2 anos — nunca commite o token. O token
+  vai no header `Authorization: Bearer <token>` (M-15), nunca na
+  query string.
 """
 import os
 
@@ -49,9 +51,13 @@ def fetch_ohlcv(symbol, range_="5d", interval="1d"):
     url = f"https://brapi.dev/api/quote/{symbol}"
     params = {"range": range_, "interval": interval}
     token = os.getenv("BRAPI_TOKEN", "")
+    headers = None
     if token:
-        params["token"] = token
-    resp = http.get(url, params=params)
+        # M-15 (Wave 3): o token vai no header Authorization, nunca
+        # na query string (a URL com token vaza para logs, histórico
+        # de requisições e erros).
+        headers = {"Authorization": f"Bearer {token}"}
+    resp = http.get(url, params=params, headers=headers)
     if resp.status_code == 404:
         raise InvalidSymbol(f"Símbolo não encontrado na Brapi: {symbol}")
     if resp.status_code != 200:

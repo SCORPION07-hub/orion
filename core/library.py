@@ -23,7 +23,6 @@ o registro aponta para o código existente (``strategies/*.py``).
 from datetime import datetime, timezone
 
 from .contracts import StrategyState, StrategyVersion
-from .governance import authorize  # noqa: F401  (reexportado p/ conveniência)
 
 __all__ = [
     "ALLOWED_TRANSITIONS",

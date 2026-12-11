@@ -1,22 +1,46 @@
 # Central de Controle Visual do ORION
 
-Painel web local, **somente leitura**, da Central de Controle Visual do
-ORION. Nenhuma ação no painel executa operações, escreve no banco ou
-altera qualquer arquivo do projeto.
+Painel web local da Central de Controle Visual do ORION. As páginas
+clássicas (Visão Geral e Módulos B–G) são **somente leitura**. A página
+**Sistema Integrado** (Fase 6) é conectada ao pacote `sistema/` em modo
+**simulação**: ela registra decisões de simulação e simulações
+rotuladas no registry do sistema (`storage/sistema/`), mas **nenhuma
+página executa ordens, fala com corretora ou usa dinheiro real**.
+Rentabilidade **não comprovada** (Fase 5 encerrada INCONCLUSIVA) — o
+aviso fica visível permanentemente na página do sistema.
 
-## Como iniciar
+## Como abrir no seu computador
+
+Pré-requisito: Python 3.12 (versão do ambiente do projeto) e o código
+do repositório clonado/baixado. Na raiz do repositório:
+
+Linux/macOS:
 
 ```bash
-./dashboard/run.sh
-```
-
-Ou manualmente, a partir da raiz do repo:
-
-```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
 .venv/bin/streamlit run dashboard/app.py --server.port 8501 --server.address localhost
 ```
 
-Endereço: **http://localhost:8501**
+Windows (PowerShell):
+
+```powershell
+py -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\streamlit run dashboard/app.py --server.port 8501 --server.address localhost
+```
+
+O `requirements.txt` já traz as versões pinadas exatas
+(`streamlit==1.68.0`, `plotly==7.2.0`, `pyarrow==25.0.1`,
+`numpy==1.26.4`, `pandas==2.1.4`, `requests==2.31.0`) — não instale
+versões soltas. O pin do pyarrow é necessário: a 26.x exige NumPy ≥ 2
+e quebra as tabelas (`st.dataframe`/`st.table`) com o
+`numpy==1.26.4` do projeto; a 25.0.1 é a mais nova compatível.
+Depois abra no navegador: **http://localhost:8501** e escolha a página
+no menu lateral (a do sistema é **Sistema Integrado**). Para parar,
+volte ao terminal e aperte **Ctrl+C**. Atalho no Linux/macOS, se o
+`.venv` já existir: `./dashboard/run.sh`.
+
 
 ## O que o painel faz
 
@@ -27,8 +51,69 @@ Endereço: **http://localhost:8501**
 - **Módulos B–G** (páginas em `dashboard/pages/`): Mercado,
   Inteligência e Sinais, Estratégias, Aprendizado, Gestão de Risco e
   Auditoria — todos implementados e testados.
+- **Sistema Integrado** (`dashboard/pages/9_Sistema_Integrado.py`,
+  Fase 6): painel conectado ao sistema real de simulação — ver seção
+  própria abaixo.
 
-## Somente leitura — garantias
+## Sistema Integrado (Fase 6) — como usar
+
+Fonte de dados: `sistema.estado.snapshot_estado()` (somente leitura;
+o snapshot **não** busca rede — o mercado exibido é o da última
+decisão registrada). A transformação para exibição fica em
+`dashboard/sistema_view.py` (funções puras testáveis sem Streamlit);
+a página só renderiza. Cada bloco mostra o **rótulo de origem**
+(mercado atual / simulação / histórico / sintético / fixture) e dado
+ausente aparece como **"indisponível"** — nunca número inventado.
+
+Seções, na ordem da página:
+
+1. **Ações (simulação apenas)** — os únicos botões que escrevem algo,
+   e só no registry do sistema (`storage/sistema/`):
+   - *Atualizar análise (mercado atual)*: busca candles M1 reais
+     assentados da Coinbase (API pública, sem chave), roda o monitor
+     de saúde e o motor CALL/PUT/AGUARDAR e **registra a decisão de
+     simulação**. Se o relógio do computador estiver fora do limite
+     de 1 s (ou desconhecido), o monitor fica inseguro e a decisão
+     sai **AGUARDAR** com o alerta na tela — corrija o relógio do
+     sistema operacional; o painel não contorna o bloqueio.
+   - *Executar simulação sintética rotulada*: roda a simulação em
+     grade sobre série sintética (seed e nº de candles ajustáveis) e
+     mostra as métricas. É encanamento rotulado, **não** evidência de
+     mercado nem de rentabilidade. Cada execução é registrada de novo
+     (registry append-only).
+   - *Executar simulação com fixture rotulada*: idem, com arquivo
+     CSV/JSON informado no campo (colunas `ts,open,high,low,close,
+     volume`).
+   - *Verificar integridade*: confere a cadeia de hashes dos
+     registries principal e de simulação (somente leitura).
+   - *Backup do registry*: grava cópia com manifesto SHA-256 em
+     `storage/sistema_backups/<data-hora UTC>/`.
+2. **Visão geral** — estado, módulos/fontes, última atualização,
+   alertas ativos (incl. relógio) e integridade.
+3. **Mercado** — ativo, preço de referência (da fonte; não é preço de
+   corretora), gráfico de candles Plotly com os candles reais da
+   última decisão, timeframe, tendência/regime, volatilidade,
+   indicadores, qualidade e idade dos dados.
+4. **Inteligência e decisões** — CALL/PUT/AGUARDAR em destaque,
+   sinais por estratégia, probabilidade com intervalo de incerteza,
+   `n_eff` e se é calibrada (sem calibração o motor aguarda), EV,
+   payout de cenário, bloqueios e justificativa.
+5. **Desempenho** — histórico de decisões, simulações, acerto, EV,
+   drawdown, por estratégia e por ativo/regime, `n`/`n_eff` (tudo de
+   simulação rotulada).
+6. **Operação e monitoramento** — logs do registry, erros críticos,
+   memória do processo, serviços, última execução, falhas de conexão
+   e reinicializações registradas.
+7. **Fase 5 encerrada (histórico)** — veredito INCONCLUSIVA e resumo
+   da Etapa A, somente leitura histórica, separados de simulação e
+   de mercado atual.
+
+Configuração opcional por variáveis de ambiente `ORION_*` (ex.:
+`ORION_DATA_DIR`, `ORION_SYMBOL`, `ORION_PAYOUT`) — nenhuma chave é
+aceita nem necessária. O holdout (`storage/history_4y/`) nunca é
+lido pelo painel.
+
+## Somente leitura — garantias (páginas clássicas)
 
 - O SQLite é aberto **sempre por URI em `mode=ro`**
   (`sqlite3.connect('file:...?mode=ro', uri=True)`); apenas `SELECT`s.

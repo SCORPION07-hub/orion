@@ -533,7 +533,9 @@ memory.append_approval(ap: ApprovalRecord) -> str
 memory.append_learning(learning: LearningRecord) -> str
 memory.append_experiment(exp: ExperimentRecord) -> str
 memory.append_analysis_report(rep: AnalysisReport) -> str
-memory.append_integrity_report(rep: IntegrityReport) -> str
+memory._persist_integrity_report(rep: IntegrityReport) -> str
+# interno — só chamado por memory.verify_integrity(); a via pública
+# anterior foi removida (duplicava esta função)
 memory.append_strategy_version(v: StrategyVersion) -> None
 memory.append_strategy_state(s: StrategyState) -> int
 memory.append_performance_snapshot(s: PerformanceSnapshot) -> str
@@ -609,9 +611,9 @@ class IntegrityReport:
 
 Função (especificação): `memory.verify_integrity() ->
 IntegrityReport` (§3.4). O relatório é persistido DEPOIS da
-verificação (a verificação cobre as linhas existentes até
-aquele instante; a linha do próprio relatório é coberta pela
-próxima verificação).
+verificação (por `memory._persist_integrity_report`, interno — a
+verificação cobre as linhas existentes até aquele instante; a linha
+do próprio relatório é coberta pela próxima verificação).
 
 ### 2.12 C11 — Sinal (adaptador A3 → adaptador A4, transitório)
 
@@ -685,10 +687,12 @@ class PerformanceSnapshot:
 ```
 
 Funções de escrita adicionais (§2.8): `memory.append_experiment`,
-`memory.append_analysis_report`, `memory.append_integrity_report`,
-`memory.append_strategy_version`, `memory.append_strategy_state`,
-`memory.append_performance_snapshot`, `memory.append_hypothesis_state`
-— todas listadas em §2.8.
+`memory.append_analysis_report`, `memory.append_strategy_version`,
+`memory.append_strategy_state`, `memory.append_performance_snapshot`,
+`memory.append_hypothesis_state` — todas listadas em §2.8. O relatório
+de integridade NÃO tem função pública de escrita: ele é persistido
+internamente por `memory._persist_integrity_report`, chamado por
+`memory.verify_integrity()` (§2.11).
 
 ### 2.16 C15 — Evento de estado de hipótese (motor → memória)
 

@@ -227,6 +227,9 @@ relatório atualizado.
 - Reaprovação da EXP-0 pelo Atlas.
 - Depois dela: identificar o experimento de 90% e implementar as
   correções do plano §7 (holdout limpo, B&H diluído, valores-p).
+  **Veredito (Wave 2c, 11/12/2026 — decisão do coordenador):
+  ENCERRADO — o experimento não existe: busca exaustiva Wave 2b,
+  10/12/2026 (docs/FASE3_EXPERIMENTO_90_PROVA.md).**
 - **Não executar EXP-1, R1, bootstrap de estratégias ou novas
   estratégias sem autorização. Não abrir o holdout.**
 
