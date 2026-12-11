@@ -27,6 +27,9 @@ aprovação. **Sem novas execuções nem alterações por enquanto.**
   experimento de 90% não identificado; token Brapi conectado;
   histórico de 4 anos; correções de metodologia; reavaliação lab
   (só desenvolvimento, holdout fechado); vereditos apresentados.
+  **Veredito (Wave 2c, 11/12/2026 — decisão do coordenador):
+  ENCERRADO — o experimento não existe: busca exaustiva Wave 2b,
+  10/12/2026 (docs/FASE3_EXPERIMENTO_90_PROVA.md).**
 - **Diagnóstico do BTC 1h MACD:** concluído e encerrado (veredito
   segue INVESTIGAR).
 - **Etapa 5 (`risk`): implementada, NÃO aprovada** — sem decisão
@@ -37,7 +40,7 @@ aprovação. **Sem novas execuções nem alterações por enquanto.**
 | Item | Situação |
 |---|---|
 | Holdout (12 meses, dez/2025–dez/2026) | Fechado. Nenhuma estratégia aprovada para validação final. |
-| Experimento de 90% | Não identificado (Atlas consultou o histórico e não achou registro confiável). Pré-condição para julgá-lo. |
+| Experimento de 90% | **ENCERRADO — não existe: busca exaustiva Wave 2b, 10/12/2026 (docs/FASE3_EXPERIMENTO_90_PROVA.md).** Antes: não identificado (Atlas consultou o histórico e não achou registro confiável). |
 | Plano original do Loide | Nunca chegou a este chat; a metodologia foi reconstruída e corrigida. |
 | Documento do Loide para o Atlas | Interrompido (uso gratuito esgotado em 06/12/2026); retomar quando o uso resetar ou o Kaua decidir. |
 | Etapa 5 (risk) | Implementada, sem decisão de aprovação. |
@@ -129,6 +132,10 @@ estratégias; abrir o holdout; construir `core` ou `dashboard`.
 - **Perda de contexto:** o plano original do Loide e o
   experimento de 90% seguem sem localização. Mitigação: registrar
   como pendências abertas, sem inventar os dados.
+  **Veredito (Wave 2c, 11/12/2026 — decisão do coordenador):** o
+  experimento de 90% está ENCERRADO — não existe: busca exaustiva
+  Wave 2b, 10/12/2026 (docs/FASE3_EXPERIMENTO_90_PROVA.md). O plano
+  original do Loide continua sem localização.
 
 ## 7. Custos computacionais
 

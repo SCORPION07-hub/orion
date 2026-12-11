@@ -66,8 +66,16 @@ tem `origin="simulada"`.
 
 ### 3.2 Laboratório (`learning/lab.py`, `learning/adapters.py`)
 - `LabConfig`: custos 0,1%/lado + 5 bps slippage, warm-up 250
-  (mínimo 200), capital inicial 10.000, R1 1000 simulações/seed 42,
-  bootstrap 10.000 resamples/seed 7, WF padrão 4320/2160.
+  (mínimo 200), capital inicial 10.000, R1 100.000 simulações/seed 42
+  (A7-1, Fase 3 Etapa 2, P-13 — antes 1.000),
+  bootstrap 10.000 resamples/seed 7, WF congelado por timeframe
+  (E2, P-22): 1h (4320, 2160) e 1d (250, 125) — registrados no
+  descritor e no `result_summary` (`wf_1h_*`/`wf_1d_*`).
+  O livro-razão da família (U17, `family_ledger`) é a única fonte
+  de verdade do `m` por janela (R-FAM: m=14 nos registros
+  históricos, m=15 para decisões futuras); o `result_summary`
+  traz ainda o R1 corrigido ×2m (decisivo) e o Holm reportado
+  (nunca decisório).
 - Identidade determinística: `experiment_id = uuid5(namespace,
   sha256(canonical_json(descritor)))`; descritor = hipótese + segmento
   + método + custos + commit git + manifesto dos dados.
@@ -83,6 +91,9 @@ tem `origin="simulada"`.
   a **registrada na memória** (`stored["preregistered_at"]`), não a do
   objeto recebido — o chamador não pode retroagir o pré-registro com
   objeto forjado.
+- Segmento "forward" aceito no vocabulário (P-08, emenda aditiva) —
+  só a definição/aceitação do valor; nenhum experimento forward é
+  executado e nenhuma coleta forward existe nesta fase.
 - `r1_eval` devolve o p-valor **bruto** (a correção é do seletor);
   seeds `base + offset·n_sims + i`. `bootstrap_eval` devolve `None`
   com < 12 meses. `metrics_from_result` e `trades_to_records`
@@ -224,7 +235,7 @@ têm vínculo e não autorizam operações novas, como na Fase 2).
 | BTC 1d TrendRSI | 16 | +0,947841 | 2,0518 | 0,1528 | 2/3 |
 | BTC 1d MACD | 4 | +0,488206 | 2,6812 | 0,7283 | 2/3 |
 | ETH 1d TrendRSI | 16 | +0,340843 | 1,3161 | 0,3457 | 2/3 |
-| ETH 1d MACD | 4 | +0,441894 | 2,7744 | 0,4246 | 2/3 |
+| ETH 1d MACD | 4 | +0,441894 | 2,7744 | 0,4246 | 1/3 |
 | PETR4 TrendRSI | 14 | −0,409661 | 0,1894 | 0,9940 | 0/2 |
 | PETR4 MACD | 2 | −0,127133 | 0,0112 | 0,6144 | 0/2 |
 | VALE3 TrendRSI | 12 | −0,202757 | 0,4572 | 0,7692 | 1/2 |
@@ -240,6 +251,21 @@ trades). Propor validação é a postura científica correta: EXP-1
 deixou o MACD em INVESTIGAÇÃO; nenhuma estratégia foi aprovada.
 **Seletor: 7/7 `ficar_de_fora`.** O ORION continua sem estratégia
 aprovada para gerar sinais de operação.
+
+> **Nota de correção (Wave 2a, 10/12/2026 — I-13/D-32):** (1) a linha
+> MACD ETH 1d dizia WF **2/3**; o banco diz **1/3** (`experiments`
+> seq 7, `result_summary_json`: `wf_windows_pf_gt_1 = 1` — verificado
+> no banco real, `mode=ro`; as outras 14 linhas conferem coluna a
+> coluna). Nenhum veredito muda. (2) Esta seção, escrita em
+> 08/12/2026, omite o B5: 14 dos 28 aprendizados citados aqui foram
+> corrigidos pelo pacote de erratas B5 executado em 11/12/2026
+> (commit `8abc76f`, `docs/B5_ERRATAS_CANONICAS.json`,
+> `docs/FASE3_ETAPA1_B5_ERRATAS_EXECUCAO.md`) — os 14 afirmavam
+> "com evidência de vantagem" sem IC positivo — e a premissa das 2
+> hipóteses motoras (MACD BTC 1h, IC negativo) foi revisada (B5b).
+> Leia esta seção com o pacote de erratas: "únicas com evidência
+> positiva" era o veredicto do motor antes da correção, não o
+> veredicto corrigido.
 
 ## 6. Auditoria final (coordenador)
 
@@ -295,5 +321,13 @@ aprovada para gerar sinais de operação.
    `check_criteria`. Documentado nas interfaces.
 6. **Monitoramento v1:** detecção de degradação com regras simples
    (expectância, PF, drawdown); sem painel visual.
-7. **Próxima auditoria:** a Fase 3 aguarda auditoria independente
-   (Luffy) antes de qualquer declaração de conclusão — como na Fase 2.
+7. **Próxima auditoria:** a Fase 3 aguarda auditoria do Atlas
+   (nova revisão; o veredito anterior do Luffy, NÃO VERIFICADO,
+   permanece até ela) antes de qualquer declaração de conclusão —
+   como na Fase 2.
+   **Ressalva registrada:** o Atlas audita decisões que ele próprio
+   propôs; não há auditor independente neste ciclo — a independência
+   repousa em Kaua como autoridade final.
+   *(Errata documental G-LUFFY, 10/12/2026, decisão P-01: o Luffy
+   saiu da operação em 08/12/2026; o texto original dizia
+   "auditoria independente (Luffy)".)*

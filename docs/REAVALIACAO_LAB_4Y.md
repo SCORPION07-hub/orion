@@ -63,7 +63,7 @@
 | Ativo | Estratégia | Veredito | Trades teste (WF) | PF teste | Ret. médio teste | Janelas lucrativas |
 |---|---|---|---|---|---|---|
 | BTC 1h | TrendRSI | **DESCARTAR** | 277 | 0,85 | −5,80% | 1/6 |
-| BTC 1h | MACD | **INVESTIGAR** | 53 | 1,70 | +8,07% | 2/6 |
+| BTC 1h | MACD | **INCONCLUSIVO (sem evidência)** | 53 | 1,70 | +8,07% | 2/6 |
 | BTC 1d | TrendRSI | SEM EVIDÊNCIA | 12 | 2,20 | +13,48% | 2/3 |
 | BTC 1d | MACD | SEM EVIDÊNCIA | 3 | 5,31 | +15,88% | 2/3 |
 | ETH 1d | TrendRSI | SEM EVIDÊNCIA | 8 | 4,03 | +38,32% | 2/3 |
@@ -87,13 +87,18 @@
   0,5055. Bootstrap IC 90% [−0,36%, +0,03%] (25 meses) — inclui
   zero. WF: 277 trades, PF 0,85, média −5,80%, 1/6 janelas.
   Confirma o descarte da reavaliação de 2 anos.
-- **BTC 1h MACD — INVESTIGAR.** Desenvolvimento: 72 trades,
+- **BTC 1h MACD — INCONCLUSIVO (sem evidência).** Desenvolvimento: 72 trades,
   retorno +48,27%, PF 1,31, expectância +0,73% por trade, DD
   36,48%, vs B&H diluído −35,76%, tempo investido 54%. R1 p =
   0,2517. Bootstrap IC 90% [−0,59%, +2,14%] (24 meses) — inclui
   zero. WF: 53 trades, PF 1,70, média +8,07%, mediana −3,15%,
   2/6 janelas. Melhor que nos 2 anos (onde foi descartado), mas
   sem evidência: R1 e bootstrap não favorecem, só 2/6 janelas.
+  Veredito rebaixado de INVESTIGAR para INCONCLUSIVO (D-X10,
+  Wave 3/4): o INVESTIGAR apoiava-se numa janela única com PF
+  134,50, artefato de 2 perdas mínimas, e nenhuma reavaliação com
+  mais janelas é possível sem holdout/forward, ambos não
+  autorizados. A investigação aguarda dados forward.
 - **BTC 1d TrendRSI — SEM EVIDÊNCIA.** Desenvolvimento: 16 trades,
   retorno +94,78%, PF 2,05, expectância +5,80% por trade, DD
   28,68%, vs B&H diluído −9,58%. R1 p = 0,1528. Bootstrap IC 90%

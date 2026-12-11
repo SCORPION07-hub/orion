@@ -35,7 +35,7 @@
 ## Correções e achados do coordenador na montagem
 
 1. **Errata B5 — vínculo da correção (X5):** o rascunho das erratas e o critério
-   do plano §3.1 exigiam `correction_of` preenchido nos registros de correção —
+   do plano §3.3 exigiam `correction_of` preenchido nos registros de correção —
    mas `learnings` **não tem essa coluna** (esquema conferido). O vínculo deve ir
    em `evidence_refs_json` (marcador `errata_de:<learning_id>`) e/ou no
    `AnalysisReport`. Corrigido no fecho da §1; a prova de execução deve ser
@@ -46,8 +46,11 @@
 3. **Referências §6.1/§6.2 no plano (X6):** 17 ocorrências no plano apontam para
    seções sem esse número — conferido por grep pela Debi na revisão. As da série A
    (ex.: "§6.2 A1") devem apontar para §10.2; as da série "nº N" (ex.: "§6.1 nº 7")
-   apontam para a lista R1–R7 no início da §6, que existe mas não está numerada como
-   §6.1. Corrigir a numeração ou as referências em revisão documental do plano.
+   apontam para a **§10.1** (mesmo número, conteúdo casa item a item – ver revisão
+   §2.4). [Correção Wave 2a, 10/12/2026 (I-17/X6): o texto anterior sugeria a lista
+   R1–R7 no início da §6, que tem só 7 itens – mas as referências citam nº 8, 9, 10,
+   11, 12 e 16, para os quais não existe R8–R16.] Corrigir a numeração ou as
+   referências em revisão documental do plano.
 4. **Recomputação R1 re-executada pelo coordenador:** o script de recomputação
    foi rodado novamente e reproduziu os mesmos 15 p-valores (só os tempos
    diferiram). O JSON original foi restaurado.
@@ -83,7 +86,7 @@ válida. A aprovação do texto é a decisão humana DH-§8 nº 2 / F4-§9.5 nº
 canônico das 14 erratas).
 
 **Fontes e verificação.** Valores copiados de `docs/DIAGNOSTICO_ATUALIZACAO_ORION.md` §5 (tabela
-verificada no banco) e `docs/PLANO_ATUALIZACAO_ORION.md` Apêndice A e §3.1 (B5, B5b).
+verificada no banco) e `docs/PLANO_ATUALIZACAO_ORION.md` Apêndice A e §3.3 (B5, B5b).
 Conferência adicional feita neste trabalho, banco real somente em `mode=ro`: os 14 statements
 originais foram lidos literalmente da tabela `learnings` e reproduzidos entre aspas abaixo sem
 alteração; os valores de bootstrap (`ci_low`, `n_months`) e R1 p foram conferidos na tabela
@@ -97,7 +100,7 @@ Repositório: `~/workspace/orion`, HEAD `eb128c9`. Data deste rascunho: 09/12/20
   é `None` porque os trades cobrem menos de 12 meses (`MIN_MONTHS`); os meses foram
   recalculados a partir de `trades.entry_time` no diagnóstico §5. Não existe intervalo de
   confiança — nem positivo, nem negativo. Veredicto correto: **"sem evidência de vantagem —
-  sem intervalo de confiança"** (vocabulário fechado do plano §3.1, item 1(d): `"sem intervalo
+  sem intervalo de confiança"** (vocabulário fechado do plano §3.3, item 1(d): `"sem intervalo
   de confiança"`).
 - **Subclasse B (IC negativo):** seq 4, 5, 6, 10, 11, 13, 14, 15. Existe IC 90% do bootstrap e
   o limite inferior (`ci_low`) é negativo: o intervalo inclui zero e valores negativos, o que
@@ -123,7 +126,7 @@ Repositório: `~/workspace/orion`, HEAD `eb128c9`. Data deste rascunho: 09/12/20
   194–219` (`bootstrap_eval` engole `ValueError` em `None` sem motivo/`n_months`).
 - **Execução prevista (não executada aqui):** um novo `LearningRecord` de correção por
   aprendizado afetado, vinculado ao original em `evidence_refs_json` (marcador `errata_de:<learning_id>`), mais um `AnalysisReport`
-  consolidado citando os 14 `learning_id`s (critério objetivo do plano §3.1, item 2).
+  consolidado citando os 14 `learning_id`s (critério objetivo do plano §3.3, item 2).
 
 ---
 
@@ -566,7 +569,7 @@ corrigida no texto.** Justificativa:
   desenvolvimento)": investigável, não endossada.
 - **Alternativa considerada e rejeitada (para decisão de Kauã/Atlas):** revogar as duas
   hipóteses. Seria a escolha correta se o Atlas decidir que hipótese motora só pode existir
-  com IC positivo no desenvolvimento (decisão nova, apontada no plano §3.1 B5b — "se o Atlas
+  com IC positivo no desenvolvimento (decisão nova, apontada no plano §3.3 B5b — "se o Atlas
   quiser que hipótese motora exija IC positivo para existir, isso é decisão nova a registrar").
   Se essa for a decisão, a revogação deve ser registrada como novo registro append-only
   citando os dois `hypothesis_id`s, nunca por DELETE/UPDATE — e as erratas E-B5-01/E-B5-02
@@ -616,7 +619,7 @@ das hipóteses motoras (seq 16–17), vinculados aos `hypothesis_id`s, com os te
 acima — ou, se a decisão for pela revogação, os 2 registros de revogação correspondentes;
 (4) preserve os 14 registros originais intactos — **nenhum UPDATE, nenhum DELETE, nenhuma
 reescrita de statement, hash ou `prev_hash`**; (5) rode com log versionado e verificação de
-integridade da cadeia antes e depois, com as consultas de prova do plano §3.1, item 2
+integridade da cadeia antes e depois, com as consultas de prova do plano §3.3, item 2
 (`SELECT COUNT(*) FROM learnings WHERE statement LIKE '%errata B5%'` = 14;
 `analysis_reports` ≥ 1 citando os 14 ids; os 14 registros de correção citando o original em `evidence_refs_json`). A correção do código do motor (`_verdict`, `_global_confidence`, `bootstrap_eval`)
 é trabalho separado (Fase 4 §4.1) e não faz parte deste pacote de erratas.
@@ -628,13 +631,13 @@ integridade da cadeia antes e depois, com as consultas de prova do plano §3.1, 
 > errata→original deve viver em `evidence_refs_json` (marcador
 > `errata_de:<learning_id>`) e/ou no `AnalysisReport` consolidado, e a prova de
 > execução deve ser ajustada a isso antes do script one-shot. O mesmo ajuste
-> vale para o critério de resolução do B5 no plano §3.1, que assumia a coluna
+> vale para o critério de resolução do B5 no plano §3.3, que assumia a coluna
 > (achado X5 da §5). Nada mais foi alterado no texto das erratas.
 
 **Fica aguardando aprovação de Kauã/Atlas:** (a) o texto integral destas 14 erratas
 (E-B5-01 a E-B5-14), tal como redigido acima; (b) a revisão proposta das 2 hipóteses motoras
 — e a escolha entre **revisão** (proposta deste rascunho) e **revogação** (alternativa
-registrada acima, que exigiria a decisão nova apontada no plano §3.1 B5b). Sem essa aprovação,
+registrada acima, que exigiria a decisão nova apontada no plano §3.3 B5b). Sem essa aprovação,
 nada é executado e os 14 aprendizados seguem com o veredicto original no banco, devendo ser
 lidos como **não confiáveis** até a errata — nenhuma citação deles como evidência é válida
 nesse ínterim.
@@ -742,8 +745,11 @@ curto prazo.** O teto volta a ser `m`, não o piso — como previsto no plano
   period="4y")` → `split_development(warm_up=250, dev_months=24,
   holdout_months=12)` → `prepare_segment(...)` → `closes = dev_seg["close"]
   .iloc[250:]`. **O holdout nunca é lido** (a série é truncada em
-  `dev_end_idx`). Séries: BTC 1h (n_rows dev = 17.280), demais 1d (n_rows
-  502–512).
+  `dev_end_idx`). Séries: BTC 1h (n_rows dev = 17.544), 1d cripto
+  (n_rows 731), 1d B3/FIIs (n_rows 502). [Correção Wave 2a, 10/12/2026
+  (D-33/F-R1-7): eram 17.280 e 502–512; verificado no banco, mode=ro –
+  contextos por série: BTC 1h 17.544; BTC/ETH 1d 731; PETR4/VALE3/
+  HGLG11/MXRF11 502.]
 - **Função:** `learning.adapters.r1_eval` (o código ORION existente), com
   `fee_pct=0,001`, `slippage_bps=5,0`, `seed_base=42`, offsets 0 (TrendRSI) e
   1 (MACD, V2). Semente da simulação `i`: `42 + offset·N + i`.
@@ -947,11 +953,11 @@ candidato próximo do limiar.
 ## 0. Fontes e método
 
 - `docs/DIAGNOSTICO_ATUALIZACAO_ORION.md` §3 (SAMP-1), §5 (os 14 aprendizados, n e IC) e §7 (U06).
-- `docs/PLANO_ATUALIZACAO_ORION.md` §3.1 (SAMP-1), §10.2 A1 e §4 DH-C.1.
+- `docs/PLANO_ATUALIZACAO_ORION.md` §3.3 (SAMP-1), §10.2 A1 e §4 DH-C.1.
 - `learning/engine.py` (`learn()`, `_verdict`, `_global_confidence`, `_MIN_TRADES_REGIME_LEARNING = 5`; piso global hoje: **0**).
 - Banco real **somente leitura** (`mode=ro`, nenhuma escrita, nenhum commit): contagens de trades por combinação e por célula de regime, `evaluations` (expectância, PF, R1 bruto, `bootstrap_json`) e `learnings` (28 linhas). Nenhum número abaixo foi inventado; todos foram recalculados a partir do banco nesta sessão.
 - Decisão do Atlas (09/12/2026, PROPOSTA — NÃO AUTORIZA EXECUÇÃO): **não congelar um número arbitrário**; Debi apresenta análise de sensibilidade; o sistema deve distinguir **sem evidência / sem poder estatístico / evidência negativa / evidência positiva**, sem confundir nenhuma dessas classificações.
-- Premissas herdadas desta análise (não decididas aqui): A1 = 30 trades para **afirmação**; efeito mínimo A4 = 0,2%/trade; família global m = 15 (decisão FAM-1 do Atlas); R1 com N = 10.000 simulações (decisão A7/R1 do Atlas); alfa do R1 corrigido 0,05 (critério declarado em `APPROVAL_CRITERIA`; o alfa 0,01/0,04 é provisório e sua recalibração pode deslocar os limiares abaixo — ver §5).
+- Premissas herdadas desta análise (não decididas aqui): A1 = 30 trades para **afirmação**; efeito mínimo A4 = 0,2%/trade; família global m = 15 (decisão FAM-1 do Atlas); R1 com N = 10.000 simulações (decisão A7/R1 do Atlas); alfa do R1 corrigido 0,05 (critério declarado em `APPROVAL_CRITERIA`; o alfa 0,01/0,04 é provisório e sua recalibração pode deslocar os limiares abaixo — ver revisão integrada §4.8 (pontos em aberto).
 
 ## 1. O estado atual (verificado no banco)
 
@@ -985,7 +991,7 @@ Fatos que a tabela estabelece:
 
 ### 1.2 Células de regime hoje
 
-25 células existem (combinação × regime com ≥ 1 trade); 13 têm n ≥ 5 e geram aprendizado de regime hoje (28 aprendizados = 15 globais + 13 de regime). Distribuição dos n das células: 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 4, 4, 4, 5, 9, 9, 11, 12, 14, 14, 17, 55, 60, 94, 164, 285. Nenhuma célula tem bootstrap próprio (SEL-MIX): todas herdam o IC global sem consulta.
+25 células existem (combinação × regime com ≥ 1 trade); 13 têm n ≥ 5 e geram aprendizado de regime hoje (28 aprendizados = 15 globais + 13 de regime). Distribuição dos n das células: 1, 1, 2, 2, 2, 2, 2, 3, 3, 4, 4, 4, 5, 9, 9, 11, 12, 14, 14, 17, 55, 60, 94, 164, 285. [Correção Wave 2a, 10/12/2026 (I-15/D-R3-2): eram 26 valores somando 781; o banco tem 25 células somando 779 – cinco células com n = 2, não seis.] Nenhuma célula tem bootstrap próprio (SEL-MIX): todas herdam o IC global sem consulta.
 
 ### 1.3 A confusão atual que as 4 classes devem resolver
 
@@ -1084,14 +1090,14 @@ O binomial (p₀ = 0,5, unilateral) é métrica complementar (BIN-1), nunca deci
 
 **Regras de PF (PF-None, PF-inf):** PF `None` (sem perdas) ou `inf` **não** satisfaz a perna (v) da positiva — PF indefinido não é PF > 1. Uma combinação sem perdas e com ci_low > 0 e R1c < 0,05 cai em **sem poder** com motivo "PF indefinido (sem perdas observadas)", até que U04 (IC para PF) exista. PF ≤ 1 com ci_low > 0: idem, sem poder por discordância.
 
-**Binomial:** nunca é perna de nenhuma classe (BIN-1: hipótese nula de 50% inadequada; métrica complementar). Pode ser exibido como contexto, rotulado "complementar, não-decisório". R1 e binomial **não são calculados nem armazenados como avaliação** para n < piso de existência (ou, se armazenados, marcados explicitamente como não-decisórios — a implementação escolhe um dos dois; o teste fixa um, nunca ambos — cf. critério do plano §3.1).
+**Binomial:** nunca é perna de nenhuma classe (BIN-1: hipótese nula de 50% inadequada; métrica complementar). Pode ser exibido como contexto, rotulado "complementar, não-decisório". R1 e binomial **não são calculados nem armazenados como avaliação** para n < piso de existência (ou, se armazenados, marcados explicitamente como não-decisórios — a implementação escolhe um dos dois; o teste fixa um, nunca ambos — cf. critério do plano §3.3).
 
 ### 3.3 Escopo de regime (células)
 
 **Até U04 existir (bootstrap por célula), nenhuma célula pode ser positiva nem negativa.** Células herdam o IC global hoje (SEL-MIX) — e IC herdado **não conta** para classificar a célula. Regra transitória, explícita:
 
 - Toda célula registrada é **"sem evidência (sem IC próprio)"**, qualquer que seja sua expectância/PF — o statement da célula é descritivo (n, expectância, PF) e carrega o rótulo.
-- Após U04 (bootstrap por célula + IC de PF): aplicam-se as mesmas 4 classes com números **da célula** (n_célula, IC_célula, PF_célula). A perna R1 **não se aplica por célula** (o R1 é um teste global por construção — entradas aleatórias sobre a série inteira); a positiva por célula exige as demais pernas (n_célula ≥ 30, ci_low_célula > 0, expectância > 0, PF finito > 1) e o statement declara "R1: n/a por célula". Se Atlas/Kaua quiserem um teste de entradas aleatórias por célula, isso é trabalho novo pré-registrado, não parte desta seção — registrar como ponto aberto (§5).
+- Após U04 (bootstrap por célula + IC de PF): aplicam-se as mesmas 4 classes com números **da célula** (n_célula, IC_célula, PF_célula). A perna R1 **não se aplica por célula** (o R1 é um teste global por construção — entradas aleatórias sobre a série inteira); a positiva por célula exige as demais pernas (n_célula ≥ 30, ci_low_célula > 0, expectância > 0, PF finito > 1) e o statement declara "R1: n/a por célula". Se Atlas/Kaua quiserem um teste de entradas aleatórias por célula, isso é trabalho novo pré-registrado, não parte desta seção — registrar como ponto aberto (revisão integrada §4.8, item 6).
 
 ### 3.4 Confiança (`confidence`) — resolve a confusão atual
 
@@ -1101,7 +1107,7 @@ O binomial (p₀ = 0,5, unilateral) é métrica complementar (BIN-1), nunca deci
 | Evidência positiva, sem validação | `media` |
 | Evidência negativa, sem poder estatístico, sem evidência | **`baixa` — sempre** |
 
-Consequência: desaparece o "media sem evidência" (6 casos hoje) e a evolução (EVO-1) deixa de ter candidatos sem fundamento — ela só vê `media`/`alta`, que passam a existir só com evidência positiva. Uma evidência negativa forte (IC todo negativo, n grande) continua `baixa` em confiança: confiança aqui mede "força para propor investigação de vantagem", não "certeza da conclusão" — a certeza da negativa vive na classe e nos números, não no enum. Se Atlas/Kaua quiserem um enum separado para força da negativa, é decisão nova (§5).
+Consequência: desaparece o "media sem evidência" (6 casos hoje) e a evolução (EVO-1) deixa de ter candidatos sem fundamento — ela só vê `media`/`alta`, que passam a existir só com evidência positiva. Uma evidência negativa forte (IC todo negativo, n grande) continua `baixa` em confiança: confiança aqui mede "força para propor investigação de vantagem", não "certeza da conclusão" — a certeza da negativa vive na classe e nos números, não no enum. Se Atlas/Kaua quiserem um enum separado para força da negativa, é decisão nova (revisão integrada §4.8, item 5).
 
 ### 3.5 Reclassificação do histórico (veredicto corrigido, piso 0 — antes de aplicar qualquer piso)
 
@@ -1120,14 +1126,22 @@ Os 14 aprendizados "com evidência" do B5 viram: **3 sem poder + 11 sem evidênc
 
 ## 4. RECOMENDAÇÃO — piso 10 (RECOMENDAÇÃO, não decisão)
 
-> **RECOMENDAÇÃO (não decisão): piso mínimo de existência de 10 trades em `learn()`.** A decisão final do valor — e de quem decide — pertence a Kaua/Atlas (§5). Esta seção justifica a recomendação; não a congela.
+> **RECOMENDAÇÃO (não decisão): piso mínimo de existência de 10 trades em `learn()`.** A decisão final do valor — e de quem decide — pertence a Kaua/Atlas (revisão integrada §4.8, item 1). Esta seção justifica a recomendação; não a congela.
 
 ### 4.1 O que o piso 10 preserva e o que descarta
 
 - **Preserva 9/15 globais e 13/13 células atuais** (22 aprendizados, contra 28 hoje): todos os casos com IC classificável (3 negativas + 3 sem poder) e os 3 casos 1d sem IC mas com n ≥ 12 (HGLG11, MXRF11, VALE3 — TrendRSI).
-- **Descarta 6/15 globais, todos MACD 1d (n = 2–4)**, e nenhuma célula (o piso de célula fica em 5; ver §4.2). Os 6 descartados são exatamente os casos em que R1/binomial são ruído (R1 p = 0,42–0,78 com 2–4 trades; binomial com n = 2 só assume 4 valores) e em que o bootstrap é estruturalmente impossível (2–4 meses < 12).
+- **Descarta 6/15 globais, todos MACD 1d (n = 2–4)**, e nenhuma célula (o piso de célula fica em 5 — a §4.2 desta seção foi perdida, ver nota em §4.1; o ponto está na revisão integrada §4.8, item 1). Os 6 descartados são exatamente os casos em que R1/binomial são ruído (R1 p = 0,42–0,78 com 2–4 trades; binomial com n = 2 só assume 4 valores) e em que o bootstrap é estruturalmente impossível (2–4 meses < 12).
 - **Nada é apagado.** Avaliações, trades e contextos dos 6 descartados permanecem no banco; eles apenas não geram aprendizado — e reaparecem como aprendizado as
-...[truncated 6019 chars]
+> **NOTA DE PERDA – correção Wave 2a, 10/12/2026 (I-16/D-R3-1):** a §4.2
+> (piso de célula) e a §5 (pontos em aberto) desta seção 3 foram perdidas na montagem
+> do documento: a linha original continha literalmente `...[truncated 6019 chars]` e o
+> conteúdo não existe em nenhum outro arquivo (busca exaustiva: 1 único commit deste
+> arquivo, `104bc33`; todas as cópias no workspace idênticas, com o mesmo corte; sem
+> stash ou outro branch com versão anterior). O conteúdo NÃO foi reconstruído – nada
+> aqui foi inventado. Os pontos em aberto estão cobertos em
+> `docs/REVISAO_INTEGRADA_ETAPA3.md` §4.8 (7 itens); as referências internas desta
+> seção a "§4.2" e "§5" foram redirecionadas para lá. A §4.1 acima está intacta.
 
 ---
 
@@ -1511,8 +1525,12 @@ Conferido no banco (`experiments.result_summary_json`):
 \* Ver §12, achado 1: o RELATORIO_FASE3 §5.3 diz MACD ETH 1d WF 2/3; o banco diz 1/3.
 Em qualquer dos dois valores, a conclusão é a mesma (falha pelo piso de 4 janelas).
 
-**Consequência a registrar:** sob a opção B, **nenhuma série 1d pode passar no
-critério de walk-forward como está** — o máximo é 3 janelas, abaixo do piso de 4.
+**Consequência a registrar:** sob a opção B, **nas avaliações registradas
+(segmento de desenvolvimento, WF 250/125), nenhuma série 1d passa no critério
+de walk-forward** — o máximo é 3 janelas, abaixo do piso de 4. No segmento de
+4 anos, as 1d atingiriam 4–7 janelas (1d cripto 7; 1d B3 4, no limite) – a
+"impossibilidade" vale só para as avaliações registradas, não em princípio.
+[Reformulação Wave 2a, 10/12/2026 (E4/P-51(d)); ver revisão §6.3.]
 Mesmo HGLG11/MXRF11 com 2/2 janelas com PF > 1 falham pelo piso, não pela proporção.
 Isso é coerente com a arquitetura da Fase 4 (§8.1 A8), que **substitui** o WF por
 estabilidade em blocos trimestrais (PF > 1 em ≥ 3 de 4 blocos) justamente porque o
@@ -1896,7 +1914,7 @@ R1–R7), §8 (DH-0.1 a DH-F.4), §10.1 (18 conflitos resolvidos), §10.2 (A1–
 repassadas no briefing desta tarefa; se o texto integral existir, anexar e re-conferir cada item
 antes de fechar a resposta.
 
-**Nota sobre referências do plano:** o plano cita "§6.1 nº N" e "§6.2 A?" em 11 ocorrências
+**Nota sobre referências do plano:** o plano cita "§6.1 nº N" e "§6.2 A?" em 17 ocorrências [correção Wave 2a, 10/12/2026 (I-17/X6): eram "11"; contagem verificada por grep no plano: 13 × §6.1 + 4 × §6.2 = 17]
 (§5.2 C17–C20, §5.3, §5.4, §6 fase A/C/D/F, §8 DH-C.1). Não existe §6.1 nem §6.2 no plano.
 A numeração corresponde a **§10.1 (nº 1–18)** e **§10.2 (A1–A10)**. Erro sistemático de
 referência cruzada — ver achado extra X6. Neste documento, "§10.1 nº N" e "§10.2 A?" são
@@ -2215,7 +2233,7 @@ uma das opções que o plano já oferecia).
   o original em `evidence_refs` ou campo equivalente, sem ALTER TABLE. Corrigir o critério
   de B5 para "citação do original em `evidence_refs` (ou campo equivalente definido na
   implementação)" antes da fase A.
-- **X6 — Referências cruzadas "§6.1"/"§6.2" inexistentes no plano.** 11 ocorrências apontam
+- **X6 — Referências cruzadas "§6.1"/"§6.2" inexistentes no plano.** 17 ocorrências apontam [correção Wave 2a, 10/12/2026 (I-17): eram "11"]
   para seções que não existem; a numeração corresponde a §10.1/§10.2. Corrigir as referências
   na revisão do plano (não muda conteúdo).
 - **X7 — DH-B.5 (limiares A1–A12/R1–R4, PF `inf`, A6 ×1,5, A4 0,2%) não decidida.**

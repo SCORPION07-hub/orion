@@ -1,0 +1,74 @@
+seed=20261211 reps_cob=1000 reps_ev=4000
+S=50 rho=0.0 p=0.005: cp_neff=1.000 boot_pct=0.149 boot_bca=0.149 post_hier=1.000
+S=50 rho=0.0 p=0.01: cp_neff=1.000 boot_pct=0.266 boot_bca=0.266 post_hier=1.000
+S=50 rho=0.0 p=0.02: cp_neff=1.000 boot_pct=0.431 boot_bca=0.431 post_hier=1.000
+S=50 rho=0.0 p=0.03: cp_neff=1.000 boot_pct=0.565 boot_bca=0.565 post_hier=1.000
+S=50 rho=0.1 p=0.005: cp_neff=1.000 boot_pct=0.139 boot_bca=0.139 post_hier=1.000
+S=50 rho=0.1 p=0.01: cp_neff=1.000 boot_pct=0.287 boot_bca=0.287 post_hier=1.000
+S=50 rho=0.1 p=0.02: cp_neff=1.000 boot_pct=0.479 boot_bca=0.479 post_hier=1.000
+S=50 rho=0.1 p=0.03: cp_neff=1.000 boot_pct=0.596 boot_bca=0.596 post_hier=1.000
+S=50 rho=0.3 p=0.005: cp_neff=1.000 boot_pct=0.120 boot_bca=0.120 post_hier=1.000
+S=50 rho=0.3 p=0.01: cp_neff=1.000 boot_pct=0.236 boot_bca=0.236 post_hier=1.000
+S=50 rho=0.3 p=0.02: cp_neff=1.000 boot_pct=0.422 boot_bca=0.422 post_hier=1.000
+S=50 rho=0.3 p=0.03: cp_neff=1.000 boot_pct=0.591 boot_bca=0.591 post_hier=1.000
+S=50 rho=0.5 p=0.005: cp_neff=1.000 boot_pct=0.141 boot_bca=0.141 post_hier=1.000
+S=50 rho=0.5 p=0.01: cp_neff=1.000 boot_pct=0.241 boot_bca=0.241 post_hier=1.000
+S=50 rho=0.5 p=0.02: cp_neff=1.000 boot_pct=0.402 boot_bca=0.402 post_hier=1.000
+S=50 rho=0.5 p=0.03: cp_neff=1.000 boot_pct=0.536 boot_bca=0.536 post_hier=1.000
+S=78 rho=0.0 p=0.005: cp_neff=1.000 boot_pct=0.194 boot_bca=0.194 post_hier=1.000
+S=78 rho=0.0 p=0.01: cp_neff=1.000 boot_pct=0.404 boot_bca=0.404 post_hier=1.000
+S=78 rho=0.0 p=0.02: cp_neff=1.000 boot_pct=0.580 boot_bca=0.580 post_hier=1.000
+S=78 rho=0.0 p=0.03: cp_neff=1.000 boot_pct=0.742 boot_bca=0.742 post_hier=1.000
+S=78 rho=0.1 p=0.005: cp_neff=1.000 boot_pct=0.201 boot_bca=0.201 post_hier=1.000
+S=78 rho=0.1 p=0.01: cp_neff=1.000 boot_pct=0.354 boot_bca=0.354 post_hier=1.000
+S=78 rho=0.1 p=0.02: cp_neff=1.000 boot_pct=0.572 boot_bca=0.572 post_hier=1.000
+S=78 rho=0.1 p=0.03: cp_neff=1.000 boot_pct=0.725 boot_bca=0.725 post_hier=1.000
+S=78 rho=0.3 p=0.005: cp_neff=1.000 boot_pct=0.196 boot_bca=0.196 post_hier=1.000
+S=78 rho=0.3 p=0.01: cp_neff=1.000 boot_pct=0.357 boot_bca=0.357 post_hier=1.000
+S=78 rho=0.3 p=0.02: cp_neff=1.000 boot_pct=0.590 boot_bca=0.590 post_hier=1.000
+S=78 rho=0.3 p=0.03: cp_neff=1.000 boot_pct=0.737 boot_bca=0.737 post_hier=1.000
+S=78 rho=0.5 p=0.005: cp_neff=1.000 boot_pct=0.188 boot_bca=0.188 post_hier=1.000
+S=78 rho=0.5 p=0.01: cp_neff=1.000 boot_pct=0.347 boot_bca=0.347 post_hier=1.000
+S=78 rho=0.5 p=0.02: cp_neff=1.000 boot_pct=0.546 boot_bca=0.546 post_hier=1.000
+S=78 rho=0.5 p=0.03: cp_neff=1.000 boot_pct=0.724 boot_bca=0.724 post_hier=1.000
+S=165 rho=0.0 p=0.005: cp_neff=1.000 boot_pct=0.383 boot_bca=0.383 post_hier=1.000
+S=165 rho=0.0 p=0.01: cp_neff=1.000 boot_pct=0.623 boot_bca=0.623 post_hier=1.000
+S=165 rho=0.0 p=0.02: cp_neff=1.000 boot_pct=0.868 boot_bca=0.868 post_hier=1.000
+S=165 rho=0.0 p=0.03: cp_neff=1.000 boot_pct=0.892 boot_bca=0.960 post_hier=0.994
+S=165 rho=0.1 p=0.005: cp_neff=1.000 boot_pct=0.392 boot_bca=0.392 post_hier=1.000
+S=165 rho=0.1 p=0.01: cp_neff=1.000 boot_pct=0.616 boot_bca=0.616 post_hier=1.000
+S=165 rho=0.1 p=0.02: cp_neff=1.000 boot_pct=0.846 boot_bca=0.846 post_hier=1.000
+S=165 rho=0.1 p=0.03: cp_neff=0.999 boot_pct=0.872 boot_bca=0.948 post_hier=0.991
+S=165 rho=0.3 p=0.005: cp_neff=1.000 boot_pct=0.359 boot_bca=0.359 post_hier=1.000
+S=165 rho=0.3 p=0.01: cp_neff=1.000 boot_pct=0.604 boot_bca=0.604 post_hier=1.000
+S=165 rho=0.3 p=0.02: cp_neff=1.000 boot_pct=0.818 boot_bca=0.818 post_hier=1.000
+S=165 rho=0.3 p=0.03: cp_neff=0.999 boot_pct=0.864 boot_bca=0.944 post_hier=0.991
+S=165 rho=0.5 p=0.005: cp_neff=1.000 boot_pct=0.333 boot_bca=0.333 post_hier=1.000
+S=165 rho=0.5 p=0.01: cp_neff=1.000 boot_pct=0.572 boot_bca=0.572 post_hier=1.000
+S=165 rho=0.5 p=0.02: cp_neff=1.000 boot_pct=0.827 boot_bca=0.827 post_hier=1.000
+S=165 rho=0.5 p=0.03: cp_neff=0.999 boot_pct=0.848 boot_bca=0.927 post_hier=0.983
+{'ev_op_true': 0.0, 'c_pp': 0.0, 'icc': 0.1, 'a_neg': 0.058, 'a_pos': 0.0575, 'b2_neg': 0.0392, 'b2_pos_uni': 0.0045, 'b_neg': 0.002, 'b_pos_bi': 0.0002, 'b_pos_uni': 0.0005, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.0, 'c_pp': 0.0, 'icc': 0.3, 'a_neg': 0.0512, 'a_pos': 0.0607, 'b2_neg': 0.0448, 'b2_pos_uni': 0.0055, 'b_neg': 0.002, 'b_pos_bi': 0.0, 'b_pos_uni': 0.0008, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.0, 'c_pp': 1.0, 'icc': 0.1, 'a_neg': 0.053, 'a_pos': 0.055, 'b2_neg': 0.0355, 'b2_pos_uni': 0.0092, 'b_neg': 0.0058, 'b_pos_bi': 0.0, 'b_pos_uni': 0.001, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.0, 'c_pp': 1.0, 'icc': 0.3, 'a_neg': 0.06, 'a_pos': 0.0617, 'b2_neg': 0.0355, 'b2_pos_uni': 0.0118, 'b_neg': 0.005, 'b_pos_bi': 0.0, 'b_pos_uni': 0.0018, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.0, 'c_pp': 2.0, 'icc': 0.1, 'a_neg': 0.0555, 'a_pos': 0.0583, 'b2_neg': 0.0372, 'b2_pos_uni': 0.017, 'b_neg': 0.0072, 'b_pos_bi': 0.0008, 'b_pos_uni': 0.005, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.0, 'c_pp': 2.0, 'icc': 0.3, 'a_neg': 0.0532, 'a_pos': 0.0615, 'b2_neg': 0.0395, 'b2_pos_uni': 0.0162, 'b_neg': 0.0092, 'b_pos_bi': 0.0005, 'b_pos_uni': 0.0035, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.0, 'c_pp': 3.0, 'icc': 0.1, 'a_neg': 0.0578, 'a_pos': 0.0498, 'b2_neg': 0.0448, 'b2_pos_uni': 0.0195, 'b_neg': 0.0102, 'b_pos_bi': 0.0012, 'b_pos_uni': 0.013, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.0, 'c_pp': 3.0, 'icc': 0.3, 'a_neg': 0.0617, 'a_pos': 0.0595, 'b2_neg': 0.0382, 'b2_pos_uni': 0.0245, 'b_neg': 0.0092, 'b_pos_bi': 0.0015, 'b_pos_uni': 0.0138, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.02, 'c_pp': 0.0, 'icc': 0.1, 'a_neg': 0.0418, 'a_pos': 0.074, 'b2_neg': 0.0012, 'b2_pos_uni': 0.0682, 'b_neg': 0.0005, 'b_pos_bi': 0.0, 'b_pos_uni': 0.004, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.02, 'c_pp': 0.0, 'icc': 0.3, 'a_neg': 0.04, 'a_pos': 0.0795, 'b2_neg': 0.0018, 'b2_pos_uni': 0.0755, 'b_neg': 0.0, 'b_pos_bi': 0.0, 'b_pos_uni': 0.0042, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.02, 'c_pp': 1.0, 'icc': 0.1, 'a_neg': 0.044, 'a_pos': 0.0788, 'b2_neg': 0.0045, 'b2_pos_uni': 0.0805, 'b_neg': 0.0008, 'b_pos_bi': 0.0018, 'b_pos_uni': 0.0088, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.02, 'c_pp': 1.0, 'icc': 0.3, 'a_neg': 0.042, 'a_pos': 0.085, 'b2_neg': 0.0055, 'b2_pos_uni': 0.0838, 'b_neg': 0.0012, 'b_pos_bi': 0.0012, 'b_pos_uni': 0.0098, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.02, 'c_pp': 2.0, 'icc': 0.1, 'a_neg': 0.0403, 'a_pos': 0.0818, 'b2_neg': 0.0062, 'b2_pos_uni': 0.089, 'b_neg': 0.0028, 'b_pos_bi': 0.0025, 'b_pos_uni': 0.0222, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.02, 'c_pp': 2.0, 'icc': 0.3, 'a_neg': 0.0377, 'a_pos': 0.0858, 'b2_neg': 0.007, 'b2_pos_uni': 0.085, 'b_neg': 0.0042, 'b_pos_bi': 0.0032, 'b_pos_uni': 0.025, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.02, 'c_pp': 3.0, 'icc': 0.1, 'a_neg': 0.0413, 'a_pos': 0.075, 'b2_neg': 0.008, 'b2_pos_uni': 0.0938, 'b_neg': 0.0035, 'b_pos_bi': 0.009, 'b_pos_uni': 0.0465, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.02, 'c_pp': 3.0, 'icc': 0.3, 'a_neg': 0.0355, 'a_pos': 0.0762, 'b2_neg': 0.008, 'b2_pos_uni': 0.0978, 'b_neg': 0.0038, 'b_pos_bi': 0.0082, 'b_pos_uni': 0.0442, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.044, 'c_pp': 0.0, 'icc': 0.1, 'a_neg': 0.024, 'a_pos': 0.1092, 'b2_neg': 0.0002, 'b2_pos_uni': 0.3895, 'b_neg': 0.0002, 'b_pos_bi': 0.005, 'b_pos_uni': 0.0295, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.044, 'c_pp': 0.0, 'icc': 0.3, 'a_neg': 0.0265, 'a_pos': 0.1005, 'b2_neg': 0.0, 'b2_pos_uni': 0.3965, 'b_neg': 0.0, 'b_pos_bi': 0.0028, 'b_pos_uni': 0.0305, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.044, 'c_pp': 1.0, 'icc': 0.1, 'a_neg': 0.0238, 'a_pos': 0.1062, 'b2_neg': 0.0, 'b2_pos_uni': 0.354, 'b_neg': 0.0002, 'b_pos_bi': 0.01, 'b_pos_uni': 0.06, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.044, 'c_pp': 1.0, 'icc': 0.3, 'a_neg': 0.0232, 'a_pos': 0.1163, 'b2_neg': 0.0002, 'b2_pos_uni': 0.3505, 'b_neg': 0.0002, 'b_pos_bi': 0.0098, 'b_pos_uni': 0.065, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.044, 'c_pp': 2.0, 'icc': 0.1, 'a_neg': 0.0297, 'a_pos': 0.1105, 'b2_neg': 0.0002, 'b2_pos_uni': 0.3208, 'b_neg': 0.0008, 'b_pos_bi': 0.0235, 'b_pos_uni': 0.094, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.044, 'c_pp': 2.0, 'icc': 0.3, 'a_neg': 0.03, 'a_pos': 0.1035, 'b2_neg': 0.0002, 'b2_pos_uni': 0.3468, 'b_neg': 0.0005, 'b_pos_bi': 0.0285, 'b_pos_uni': 0.1142, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.044, 'c_pp': 3.0, 'icc': 0.1, 'a_neg': 0.0248, 'a_pos': 0.1003, 'b2_neg': 0.0002, 'b2_pos_uni': 0.3028, 'b_neg': 0.0008, 'b_pos_bi': 0.0395, 'b_pos_uni': 0.1182, 'c_pos': 0.0, 'veto_ok': 0.0}
+{'ev_op_true': 0.044, 'c_pp': 3.0, 'icc': 0.3, 'a_neg': 0.0248, 'a_pos': 0.1163, 'b2_neg': 0.0018, 'b2_pos_uni': 0.3132, 'b_neg': 0.0012, 'b_pos_bi': 0.0478, 'b_pos_uni': 0.137, 'c_pos': 0.0, 'veto_ok': 0.0}
+OK: cobertura.csv, poder_ev.csv

@@ -170,9 +170,9 @@ orion/
     risk/manager.py
   dashboard/__init__.py  reports/__init__.py
   scripts/walkforward_report.py  scripts/collect_history.py
-    scripts/collect_history_4y.py  scripts/reevaluate.py
-    scripts/reevaluate_lab.py  scripts/diagnose_macd_1h.py
-    scripts/diagnose_regime.py  scripts/run_exp2.py
+    scripts/arquivo/collect_history_4y.py  scripts/reevaluate.py
+    scripts/reevaluate_lab.py  scripts/arquivo/diagnose_macd_1h.py
+    scripts/arquivo/diagnose_regime.py  scripts/run_exp2.py
     scripts/risk_demo.py  scripts/legacy_check.py
     scripts/seed_library.py
   tests/test_structure.py  tests/test_data_*.py (8)
@@ -352,8 +352,12 @@ pastas modulares, 7 testes de estrutura.
   estratégia, timeframe, período ou nº de operações). Decisão: não
   inventar os dados; registrar como pendência. Família da EXP-1:
   14 combinações.
+  **Veredito (Wave 2c, 11/12/2026 — decisão do coordenador):
+  ENCERRADO — o experimento não existe: busca exaustiva Wave 2b,
+  10/12/2026 (docs/FASE3_EXPERIMENTO_90_PROVA.md).**
 - Passo 2 (token Brapi): concluído — token conectado e verificado.
-- Passo 3 (coleta de 4 anos, `scripts/collect_history_4y.py`):
+- Passo 3 (coleta de 4 anos, `scripts/arquivo/collect_history_4y.py` —
+  arquivado na Wave 2a, 10/12/2026, ver `scripts/arquivo/README.md`):
   BTC 1h **35.039 linhas** (2022-12-07T22:00Z a 2026-12-06T20:00Z,
   0 gaps); BTC 1d e ETH 1d **1.459 linhas** (0 gaps); PETR4/VALE3/
   HGLG11/MXRF11 **998 linhas** (19 gaps de feriados B3). Arquivos em
@@ -751,6 +755,9 @@ Verificação ao vivo (06/12, capital inicial 10.000):
    (ativo, estratégia, timeframe, período ou nº de operações).
    Registrar como pendência; localizar o original continua sendo
    pré-condição para julgá-lo e incluí-lo numa família de testes.
+   **Veredito (Wave 2c, 11/12/2026 — decisão do coordenador):
+   ENCERRADO — o experimento não existe: busca exaustiva Wave 2b,
+   10/12/2026 (docs/FASE3_EXPERIMENTO_90_PROVA.md).**
    Nada anterior foi apagado.
 4. **Plano original do Loide nunca chegou a este chat** — a
    metodologia foi reconstruída a partir do trabalho do ORION e
