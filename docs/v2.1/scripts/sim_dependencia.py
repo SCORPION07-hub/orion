@@ -15,7 +15,6 @@ Saidas: docs/v2.1/results/sim_dependencia_*.csv e stdout (log).
 Seeds: 7 (mestra). numpy 2.5.5, Python 3.12.3.
 """
 import math
-import sys
 import time
 from pathlib import Path
 
