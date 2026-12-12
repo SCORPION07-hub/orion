@@ -4,31 +4,30 @@ Experimentos, hipóteses, learnings, descobertas, erros identificados,
 evolução das versões e resultados que precisam de mais evidências.
 Nunca lê o holdout (storage/history_4y/).
 """
-import sys
-from pathlib import Path
 
 import streamlit as st
 
-DASHBOARD_DIR = Path(__file__).resolve().parents[1]
-if str(DASHBOARD_DIR) not in sys.path:
-    sys.path.insert(0, str(DASHBOARD_DIR))
+import sys
+from pathlib import Path
 
-try:
-    import data_access
-except Exception:
-    data_access = None
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from dashboard import common, data_access  # noqa: E402
 
 st.set_page_config(page_title="Aprendizado — ORION", layout="wide")
 st.title("Aprendizado")
 st.caption("Módulo E · Somente leitura — o painel não altera nenhum dado.")
+fonte = common.render_source_banner()
+overview = data_access.get_overview()
+tests = data_access.get_test_status()
 
 INDISPONIVEL = "Dados indisponíveis"
 
 
 def safe_call(fn_name, *args, **kwargs):
     """Chama data_access com segurança; devolve None se indisponível."""
-    if data_access is None:
-        return None
     try:
         return getattr(data_access, fn_name)(*args, **kwargs)
     except Exception as exc:  # noqa: BLE001 - exibir motivo, não quebrar a página
@@ -36,22 +35,18 @@ def safe_call(fn_name, *args, **kwargs):
         return None
 
 
-if data_access is None:
-    st.info(
-        "A camada de dados (`dashboard/data_access.py`) ainda não está "
-        "disponível. As seções abaixo mostram os fatos verificados do "
-        "projeto e indicam onde os dados do banco aparecerão."
-    )
-
 # ---------------------------------------------------------------------------
-# Veredito geral (fato verificado — auditoria de 10/12/2026)
+# Veredito geral atual (Fases 3–6 encerradas nos seus escopos)
 # ---------------------------------------------------------------------------
 st.warning(
-    "Nenhuma estratégia com vantagem estatística demonstrada. "
-    "Veredito científico (auditoria 10/12/2026): o ORION hoje NÃO "
-    "identifica vantagem estatística — só rejeita e fica de fora, "
-    "e isso ele faz corretamente. Seletor: 7/7 ficar de fora."
+    "Nenhuma estratégia com vantagem estatística demonstrada e "
+    "rentabilidade não comprovada. A Fase 5 encerrou INCONCLUSIVA; "
+    "o ORION rejeita e fica de fora quando não há evidência, e isso "
+    f"ele faz corretamente. Seletor na fonte atual "
+    f"({fonte['source_label']}): {overview.get('selector_status')} "
+    f"({overview.get('selector_subtitle')})."
 )
+common.render_phase_summary()
 
 # ---------------------------------------------------------------------------
 # 1. Experimentos realizados
@@ -63,7 +58,9 @@ if experiments:
 else:
     st.write(INDISPONIVEL)
     st.markdown(
-        "Resumo verificado (auditoria 10/12/2026):\n"
+        "Nenhum experimento nesta fonte. Registro histórico "
+        "(auditoria de consolidação, 10/12/2026 — não é contador "
+        "atual):\n"
         "- **EXP-1 — BTC 1h TrendRSI: DESCARTAR** (−53,64%, PF 0,79)\n"
         "- **EXP-1 — BTC 1h MACD: INVESTIGAR** (+48,27%, PF 1,31)\n"
         "- **EXP-2 — V2: DESCARTADA** (−44,31%)\n"
@@ -81,8 +78,10 @@ if hypotheses:
 else:
     st.write(INDISPONIVEL)
 st.caption(
-    "Fato verificado (auditoria, I-36): as hipóteses motoras estão paradas "
-    "em estado `proposta` desde 08/12/2026, com critérios inexequíveis."
+    "Registro histórico (auditoria de consolidação, 10/12/2026, "
+    "I-36): naquela data as hipóteses motoras estavam em estado "
+    "`proposta`. O estado vivo é o da tabela acima, quando a fonte "
+    "tem dados."
 )
 
 # ---------------------------------------------------------------------------
@@ -106,12 +105,17 @@ if learnings:
             f"Criado em: {item.get('created_at', INDISPONIVEL)}"
         )
 else:
-    st.write(INDISPONIVEL)
+    st.write(
+        f"Nenhum aprendizado nesta fonte ({fonte['source_label']}). "
+        + fonte["explicacao"]
+    )
     st.markdown(
-        "Fato verificado (B5): **14 learnings afirmam vantagem sem nenhum "
-        "intervalo de confiança positivo** e nenhuma errata foi executada. "
-        "A tabela `learnings` **não tem a coluna `correction_of`** — por "
-        "isso nenhuma errata pode ser vinculada (B-12)."
+        "Registro histórico (auditoria de consolidação, 10/12/2026, "
+        "achado B5): **14 learnings afirmavam vantagem sem intervalo "
+        "de confiança positivo**, sem errata executada; a tabela "
+        "`learnings` não tinha a coluna `correction_of` (B-12). "
+        "Número histórico datado — não confundir com o contador vivo "
+        "da fonte atual."
     )
 
 # ---------------------------------------------------------------------------
@@ -123,10 +127,11 @@ with col_pos:
     st.subheader("Positivas")
     st.markdown(
         "- O seletor fica de fora corretamente quando não há evidência "
-        "(7/7 ficar de fora).\n"
-        "- A auditoria de 10/12/2026 confirmou a integridade do banco "
-        "(17 tabelas, 21.927 linhas, append-only).\n"
-        "- Suíte de testes: 580 testes, 0 falhas."
+        f"({overview.get('selector_subtitle')} na fonte atual).\n"
+        "- Sistema integrado (Fase 6) funcional em simulação, com "
+        "risco obrigatório e registro append-only.\n"
+        f"- Testes: {tests['tests']} funções test_* no código "
+        f"({tests['source']})."
     )
 with col_neg:
     st.subheader("Negativas")
@@ -134,14 +139,22 @@ with col_neg:
         "- **Nenhuma estratégia com vantagem demonstrada.**\n"
         "- EXP-1 BTC 1h TrendRSI descartada (−53,64%).\n"
         "- EXP-2 (V2) descartada (−44,31%).\n"
-        "- B5: 14 aprendizados afirmam vantagem sem IC positivo.\n"
+        "- B5 (registro histórico, 10/12/2026): 14 aprendizados "
+        "afirmavam vantagem sem IC positivo.\n"
+        "- Fase 5 INCONCLUSIVA: vantagem prospectiva não comprovada.\n"
         "- Experimento de 90% de acerto não identificado."
     )
 
 # ---------------------------------------------------------------------------
 # 5. Erros identificados
 # ---------------------------------------------------------------------------
-st.header("Erros identificados")
+st.header("Erros identificados (registro histórico)")
+st.caption(
+    "Achados da auditoria de consolidação de 10/12/2026. Depois "
+    "dela houve a correção total da Fase 3 e as Fases 4–6; itens "
+    "abaixo são o registro daquela data, não uma lista de defeitos "
+    "atuais confirmados."
+)
 st.markdown(
     "- **B5 / B-01** — o motor afirma vantagem sem intervalo de confiança: "
     "14 learnings comprometidos, nenhuma errata executada.\n"
@@ -150,8 +163,8 @@ st.markdown(
     "- **E1 / B-03** — o descritor de experimento tem 8 chaves e não cobre "
     "os parâmetros metodológicos (N, m, tamanhos do walk-forward); "
     "bloqueia a reexecução com N/m novos.\n"
-    "- **63 problemas conhecidos** (62 confirmados, 0 corrigidos) e "
-    "20 upgrades não iniciados — ver o módulo de Auditoria."
+    "- Naquela data: 63 problemas conhecidos e 20 upgrades não "
+    "iniciados — ver o módulo de Auditoria (retrato histórico)."
 )
 st.markdown("Ver o detalhamento completo no módulo **G — Auditoria**, no menu lateral.")
 
@@ -202,6 +215,6 @@ if experiments:
 else:
     st.write(INDISPONIVEL)
 st.caption(
-    "Fato verificado (auditoria, I-44): 12/15 avaliações têm menos de "
-    "30 trades; aprendizados globais foram gerados com apenas 2 trades."
+    "Registro histórico (auditoria de consolidação, 10/12/2026, "
+    "I-44): naquela data, 12/15 avaliações tinham menos de 30 trades."
 )

@@ -19,7 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from dashboard import data_access  # noqa: E402
+from dashboard import common, data_access  # noqa: E402
 
 st.set_page_config(page_title="ORION — Central de Controle", layout="wide")
 
@@ -70,6 +70,8 @@ with st.sidebar:
         data_access.clear_cache()
         st.rerun()
 
+fonte = common.render_source_banner()
+
 overview = data_access.get_overview()
 modules = data_access.get_module_status()
 assets = data_access.get_market_assets()
@@ -82,15 +84,18 @@ col1, col2, col3, col4 = st.columns(4)
 with col1:
     st.metric(
         "Banco de dados",
-        overview.get("db_integrity") or "Dados indisponíveis",
+        overview.get("db_integrity")
+        or ("ausente neste clone" if fonte["mode"] == "ausente"
+            else "Dados indisponíveis"),
         f"{overview.get('db_tables', 0)} tabelas · "
-        f"{overview.get('db_rows', 0):,} linhas".replace(",", "."),
+        f"{overview.get('db_rows', 0):,} linhas · "
+        f"{overview.get('data_source_label', '')}".replace(",", "."),
     )
 with col2:
     st.metric(
         "Seletor",
         overview.get("selector_status") or "Dados indisponíveis",
-        "7/7 ficar_de_fora",
+        overview.get("selector_subtitle", ""),
     )
 with col3:
     st.metric(
@@ -100,8 +105,8 @@ with col3:
     )
 with col4:
     st.metric(
-        "Testes",
-        f"{tests['tests']} testes · {tests['failures']} falhas",
+        "Funções de teste no código",
+        f"{tests['tests']} testes",
         tests["source"],
     )
 
@@ -124,24 +129,34 @@ st.header("Estado dos módulos")
 if not modules:
     st.info("Dados indisponíveis")
 else:
-    status_emoji = {
-        "operacional": "🟢",
-        "parado": "🟡",
-        "não implementado": "⚪",
-        "não operacional": "🔴",
-    }
+    def _emoji(status):
+        if status.startswith("operacional"):
+            return "🟢"
+        if status.startswith("sem dados"):
+            return "🟡"
+        if status.startswith("proteção ativa"):
+            return "🟢"
+        if status.startswith("código presente"):
+            return "🔵"
+        return "⚪"
+
     for m in modules:
         st.markdown(
             f"<div class='orion-card'><strong>"
-            f"{status_emoji.get(m['status'], '⚪')} {m['name']}</strong> — "
-            f"{m['status']}<br>{m['detail']}</div>",
+            f"{_emoji(m['status'])} {m['name']}</strong> — "
+            f"{m['status']}<br>{m['detail']}"
+            f"<br><span class='orion-muted'>Base do estado: "
+            f"{m.get('basis', 'não declarada')}.</span></div>",
             unsafe_allow_html=True,
         )
 
 # ------------------------------------------------------------ ativos monitorados
 st.header("Ativos monitorados")
 if not assets:
-    st.info("Dados indisponíveis")
+    st.info(
+        "Nenhuma série histórica nesta fonte "
+        f"({fonte['source_label']}). " + fonte["explicacao"]
+    )
 else:
     st.dataframe(
         [
@@ -182,7 +197,10 @@ st.header("Experimentos em andamento")
 experiments = data_access.get_experiments()
 running = [e for e in experiments if (e.get("status") or "") not in ("executado",)]
 if not experiments:
-    st.info("Dados indisponíveis")
+    st.info(
+        "Nenhum experimento nesta fonte "
+        f"({fonte['source_label']}). " + fonte["explicacao"]
+    )
 elif not running:
     st.info(
         "Nenhum experimento em andamento — os "
@@ -193,22 +211,20 @@ else:
     st.dataframe(running, width="stretch", hide_index=True)
 
 # ---------------------------------------------------------------------- alertas
-st.header("Alertas importantes")
+common.render_phase_summary()
+
+st.header("Alertas e registro histórico")
 st.markdown(
-    f"<div class='orion-alert'><strong>⚠ B5 — 14 aprendizados comprometidos "
-    f"em aberto</strong> ({audit['b5_open']}/14, nenhuma errata executada). "
-    f"Ver a página Auditoria.</div>"
-    f"<div class='orion-alert'><strong>⚠ E1 — identidade do experimento "
-    f"não cobre N, m e tamanhos do walk-forward</strong> "
-    f"(bloqueador aberto: {'sim' if audit['e1_open'] else 'não'}). "
-    f"Ver a página Auditoria.</div>"
-    f"<div class='orion-alert'><strong>⚠ Auditoria de consolidação "
-    f"(10/12/2026): {audit['total']} problemas</strong> — "
-    f"{audit['blockers']} bloqueadores, {audit['important']} importantes, "
-    f"{audit['minor']} menores ({audit['known']} conhecidos + "
-    f"{audit['new']} novos); {audit['decisions_pending']} decisões "
-    f"pendentes (P-01–P-52); {audit['upgrades_not_started']} upgrades não "
-    f"iniciados. Fonte: {audit['source']}. "
+    f"<div class='orion-alert'><strong>⚠ Rentabilidade não "
+    f"comprovada</strong> — Fase 5 encerrada INCONCLUSIVA; nenhuma "
+    f"estratégia aprovada. O sistema de simulação (página Sistema "
+    f"Integrado) aguarda quando não há evidência.</div>"
+    f"<div class='orion-alert'><strong>Registro histórico "
+    f"(10/12/2026, não é o estado atual):</strong> auditoria de "
+    f"consolidação com {audit['total']} problemas "
+    f"({audit['blockers']} bloqueadores), B5 com {audit['b5_open']} "
+    f"aprendizados comprometidos e E1 em aberto naquela data. "
+    f"Fonte: {audit['source']}. {audit['current_note']} "
     f"Ver a página Auditoria.</div>",
     unsafe_allow_html=True,
 )

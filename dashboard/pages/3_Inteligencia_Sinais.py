@@ -1,22 +1,24 @@
 """Módulo C — Inteligência e Sinais. Somente leitura.
 
-ATENÇÃO: não existe motor binário em operação. Esta página NÃO exibe
-sinais CALL/PUT ao vivo — exibe apenas o framework especificado na V2.2
-(especificação, não operação) e o estado real da validação estatística.
-Nenhuma probabilidade é apresentada como certeza; não há nenhuma
-probabilidade estimada real para exibir.
+O motor binário existe (Fase 4, ``binary/``) e está integrado ao
+sistema de simulação (Fase 6, ``sistema/``): decisão CALL/PUT/AGUARDAR
+ao vivo em simulação fica na página Sistema Integrado. Esta página
+explica o framework, o estado verdadeiro da validação (Fase 5
+encerrada INCONCLUSIVA, rentabilidade não comprovada) e o registro
+histórico da especificação V2.2, rotulado como histórico.
 """
+
+
+import streamlit as st
 
 import sys
 from pathlib import Path
 
-import streamlit as st
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
-try:
-    import data_access
-except ImportError:  # execução direta da página fora do multipage
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    import data_access
+from dashboard import common, data_access  # noqa: E402
 
 st.set_page_config(page_title="Inteligência e Sinais — ORION", layout="wide")
 
@@ -32,25 +34,29 @@ st.markdown(
 )
 
 st.title("Inteligência e Sinais")
+fonte = common.render_source_banner()
 
 # ------------------------------------------------------- aviso principal
 st.markdown(
     '<div class="orion-alert">'
-    "<b>Dados indisponíveis — não existe motor de sinais em operação</b><br>"
-    "Nenhum sinal CALL / PUT ao vivo existe. A construção do motor binário "
-    "(B0) <b>não foi autorizada</b> — existe apenas a especificação V2.2, "
-    "aguardando revisão do Atlas."
+    "<b>Motor binário construído e integrado — em simulação.</b><br>"
+    "A decisão CALL / PUT / AGUARDAR com mercado atual (Coinbase), "
+    "probabilidade, incerteza, expectativa e bloqueios fica na página "
+    "<b>Sistema Integrado</b> (Fase 6), no menu lateral. Não há "
+    "operação real, corretora nem dinheiro real. A Fase 5 encerrou "
+    "<b>INCONCLUSIVA</b>: vantagem estatística e rentabilidade "
+    "<b>não comprovadas</b> — por isso o padrão do sistema é AGUARDAR."
     "</div>",
     unsafe_allow_html=True,
 )
+common.render_phase_summary()
 
 st.divider()
 
 # ------------------------------------------- framework (especificação)
-st.subheader("Framework de decisão — especificação V2.2 (não é sinal ao vivo)")
+st.subheader("Framework de decisão vigente (Fases 4–6)")
 st.markdown(
-    "O que a proposta V2.2 especifica para o futuro motor binário, "
-    "caso venha a ser autorizado e validado:"
+    "Como o motor integrado decide hoje, em simulação:"
 )
 
 st.markdown(
@@ -81,22 +87,33 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-st.markdown("**Critérios de operação (V2.2)**")
+st.markdown("**Critérios vigentes e registro histórico**")
 st.markdown(
-    "- **C-OP3 — EV positivo com IC:** só operar com expectativa positiva "
-    "demonstrada com intervalo de confiança, não com estimativa pontual.\n"
-    "- **C-OP4 — margem M_total 14,22 pp:** margem total de segurança sobre o "
-    "breakeven (limiar de acerto 69,78% no caso de referência da V2.2).\n"
-    "- **Preços separados:** preço de referência do mercado e preço efetivo da "
-    "corretora são coisas diferentes — na entrada e na liquidação, cada um com "
-    "seu timestamp. Resultado positivo só em preço de referência não é vantagem "
-    "operacional comprovada."
+    "- **Gate de evidência:** sem probabilidade calibrada e expectativa "
+    "positiva sustentada, a decisão é AGUARDAR — estimativa pontual "
+    "não basta.\n"
+    "- **Risco obrigatório:** o controle de risco do pipeline pode "
+    "bloquear a decisão de simulação; falha de dados ou relógio fora "
+    "do limite também bloqueia, com registro.\n"
+    "- **Preços separados:** preço de referência do mercado e preço "
+    "efetivo de corretora são coisas diferentes. Resultado em preço "
+    "de referência (Coinbase) não comprova execução nem "
+    "rentabilidade em corretora.\n"
+    "- **Histórico:** a especificação V2.2 (10/12/2026) e seus "
+    "critérios C-OP3/C-OP4 são o registro da fase de desenho, "
+    "superados pela construção (Fase 4), pela validação encerrada "
+    "INCONCLUSIVA (Fase 5) e pela integração (Fase 6)."
 )
 
 st.divider()
 
 # ------------------------------ qualidade dos dados / confiança estatística
-st.subheader("Qualidade dos dados e confiança estatística — estado real")
+st.subheader("Qualidade dos dados e confiança estatística")
+st.markdown(
+    "Retrato histórico da auditoria de consolidação (10/12/2026) — "
+    "não é o estado atual; depois dele houve a correção total da "
+    "Fase 3 e as Fases 4–6:"
+)
 
 audit = None
 fn = getattr(data_access, "get_audit_summary", None)
@@ -108,10 +125,10 @@ if fn is not None:
 
 if audit:
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Problemas na auditoria", audit.get("total", "Dados indisponíveis"))
-    c2.metric("Bloqueadores", audit.get("blockers", "Dados indisponíveis"))
-    c3.metric("Decisões pendentes", audit.get("decisions_pending", "Dados indisponíveis"))
-    c4.metric("B5 em aberto", audit.get("b5_open", "Dados indisponíveis"))
+    c1.metric("Problemas (10/12/2026)", audit.get("total", "Dados indisponíveis"))
+    c2.metric("Bloqueadores (10/12/2026)", audit.get("blockers", "Dados indisponíveis"))
+    c3.metric("Decisões pendentes (10/12/2026)", audit.get("decisions_pending", "Dados indisponíveis"))
+    c4.metric("B5 em aberto (10/12/2026)", audit.get("b5_open", "Dados indisponíveis"))
     st.markdown(
         f"<p class='orion-note'>Fonte: {audit.get('source', 'auditoria de consolidação')} · "
         f"conhecidos: {audit.get('known', '?')} · novos: {audit.get('new', '?')} · "
@@ -121,14 +138,22 @@ if audit:
 else:
     st.warning("Dados indisponíveis — resumo da auditoria não retornado pela camada de dados.")
 
+overview = data_access.get_overview()
 st.markdown(
     '<div class="orion-panel">'
-    "<b>Sem validação fora da amostra.</b> Não há forward test nem validação prospectiva "
-    "em curso para o motor binário."
-    "<br><b>Veredito da auditoria de consolidação:</b> o ORION hoje <b>não identifica "
-    "vantagem estatística</b> — só rejeita e fica de fora (7/7), e isso faz corretamente."
-    "<br><b>Probabilidades estimadas:</b> nenhuma. Não há nenhuma probabilidade real "
-    "estimada para exibir — e nenhuma é apresentada aqui como certeza."
+    "<b>Validação prospectiva encerrada.</b> A Fase 5 terminou "
+    "<b>INCONCLUSIVA</b> (encerramento administrativo, 11/12/2026): "
+    "a Etapa A foi triagem histórica com intervalo cruzando zero e a "
+    "coleta prospectiva não concluiu a amostra. Nenhuma vantagem "
+    "econômica prospectiva foi comprovada."
+    f"<br><b>Seletor na fonte atual</b> ({fonte['source_label']}): "
+    f"{overview.get('selector_status')} "
+    f"({overview.get('selector_subtitle')}) — ficar de fora sem "
+    "evidência é o comportamento correto, não defeito."
+    "<br><b>Probabilidades:</b> o sistema integrado estima "
+    "probabilidade com incerteza, mas o estimador não está calibrado; "
+    "sem calibração validada, o motor aguarda. Nenhuma probabilidade "
+    "é apresentada como certeza."
     "</div>",
     unsafe_allow_html=True,
 )

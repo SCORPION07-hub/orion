@@ -3,19 +3,16 @@
 O que o painel é, suas fontes de dados, o que ele NÃO faz e a
 exclusão do holdout por governança.
 """
+import streamlit as st
+
 import sys
 from pathlib import Path
 
-import streamlit as st
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
-DASHBOARD_DIR = Path(__file__).resolve().parents[1]
-if str(DASHBOARD_DIR) not in sys.path:
-    sys.path.insert(0, str(DASHBOARD_DIR))
-
-try:
-    import data_access
-except Exception:
-    data_access = None
+from dashboard import common, data_access  # noqa: E402
 
 st.set_page_config(page_title="Sobre o painel — ORION", layout="wide")
 st.title("Sobre o painel")
@@ -23,62 +20,66 @@ st.caption("Central de Controle Visual do ORION · Somente leitura.")
 
 st.header("O que é este painel")
 st.markdown(
-    "A Central de Controle Visual do ORION é um painel web local, "
-    "somente leitura, que mostra o estado do projeto ORION: visão geral, "
-    "mercado, inteligência e sinais, estratégias, aprendizado, gestão de "
-    "risco e auditoria. Ele existe para acompanhar o projeto — não para "
-    "operá-lo."
+    "A Central de Controle Visual do ORION é um painel web local. "
+    "As páginas clássicas (Visão Geral, Mercado, Inteligência e "
+    "Sinais, Estratégias, Aprendizado, Gestão de Risco, Auditoria e "
+    "esta) são somente leitura. A página **Sistema Integrado** "
+    "(Fase 6) é conectada ao sistema de simulação: registra decisões "
+    "de simulação no registry próprio, sem ordens, sem corretora e "
+    "sem dinheiro real."
 )
+
+fonte = common.render_source_banner()
 
 st.header("Fontes de dados")
 st.markdown(
-    "- Banco do ORION (`storage/memory/orion_memory.sqlite`), lido "
-    "somente em modo leitura.\n"
-    "- Relatórios em `docs/`, em especial "
-    "`docs/AUDITORIA_CONSOLIDACAO_ORION.md` (auditoria de 10/12/2026, "
-    "HEAD 104bc33).\n"
-    "- Histórico git do repositório (`~/workspace/orion`).\n"
-    "- Nada aqui é dado simulado apresentado como real: o que não existe "
-    "aparece como “Dados indisponíveis”."
+    "- Banco do ORION (`storage/memory/orion_memory.sqlite`), quando "
+    "presente nesta instalação, lido somente em modo leitura. Ele "
+    "não é publicado no GitHub; num clone limpo ele está ausente e "
+    "as páginas clássicas explicam a ausência em vez de fingir "
+    "contadores.\n"
+    "- Séries históricas em `storage/history/` (2 anos), quando "
+    "presentes; idem, fora do GitHub.\n"
+    "- Demonstração sintética opcional (barra lateral): dados "
+    "fictícios gerados em código, rotulados em todas as telas, "
+    "gravados fora de `storage/` e nunca misturados aos reais.\n"
+    "- Sistema integrado (`sistema/`): snapshot e registry de "
+    "simulação próprios, separados do banco clássico e da Fase 5.\n"
+    "- Documentos do repositório (`docs/`), sempre com fonte e data "
+    "quando exibidos como registro histórico.\n"
+    "- Nada aqui é dado simulado apresentado como real."
 )
-if data_access is not None:
-    try:
-        reports = data_access.get_reports()
-        if reports:
-            st.subheader("Relatórios disponíveis")
-            st.dataframe(reports, width="stretch")
-    except Exception:
-        st.write("Relatórios: dados indisponíveis.")
+try:
+    reports = data_access.get_reports()
+    if reports:
+        st.subheader(
+            f"Relatórios disponíveis ({fonte['source_label']})")
+        st.dataframe(reports, width="stretch")
+except Exception:
+    st.write("Relatórios: dados indisponíveis nesta fonte.")
 
 st.header("O que este painel NÃO faz")
+overview = data_access.get_overview()
 st.markdown(
     "- **Não opera.** Não envia ordens, não abre nem fecha posições, "
-    "não se conecta a nenhuma corretora.\n"
-    "- **Não altera nada.** Não escreve no banco, não modifica arquivos, "
-    "não faz commits, não executa migrações.\n"
+    "não se conecta a nenhuma corretora e não usa dinheiro real.\n"
+    "- **Não altera o histórico.** Páginas clássicas não escrevem no "
+    "banco; a página Sistema Integrado só acrescenta registros de "
+    "simulação ao registry próprio (append-only).\n"
     "- **Não aprova estratégias.** Nenhuma estratégia está aprovada; "
-    "o seletor está em 7/7 ficar de fora.\n"
-    "- **Não protege operações.** A Etapa 5 de risco foi implementada, "
-    "mas não está integrada nem aprovada — não há proteção ativa.\n"
-    "- **Não promete acerto.** O ORION hoje não identifica vantagem "
-    "estatística; o painel mostra os números reais, inclusive os "
-    "negativos."
+    f"o seletor na fonte atual está em "
+    f"{overview.get('selector_status')} "
+    f"({overview.get('selector_subtitle')}).\n"
+    "- **Não promete acerto nem lucro.** Rentabilidade não "
+    "comprovada (Fase 5 INCONCLUSIVA); os números exibidos incluem "
+    "os negativos e as ausências, rotulados."
 )
 
 st.header("Holdout excluído por governança")
 st.markdown(
-    "O holdout (`storage/history_4y/`) está **excluído deste painel por "
-    "governança**: nenhuma página o lê, mostra ou inclui, em nenhuma "
-    "hipótese. Ele só pode ser aberto por decisão explícita do Kauã, "
-    "quando existir um candidato que cumpra os critérios de validação."
+    "O holdout (`storage/history_4y/`) está **excluído deste painel "
+    "por governança**: nenhuma página o lê, mostra ou inclui, em "
+    "nenhuma hipótese."
 )
 
-st.header("Estado do projeto (10/12/2026)")
-st.markdown(
-    "- Auditoria e consolidação concluída: 112 problemas (12 "
-    "bloqueadores, 73 importantes, 27 menores); 52 decisões pendentes; "
-    "20 upgrades não iniciados; B5 com 14 erratas pendentes.\n"
-    "- Suíte de testes: 580 testes, 0 falhas.\n"
-    "- Novo objetivo: centro de análise e operação de opções binárias "
-    "(em especificação — B0 não autorizada)."
-)
+common.render_phase_summary()

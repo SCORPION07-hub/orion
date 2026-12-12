@@ -29,8 +29,14 @@ Detalhes em `docs/FASE3_REAUDITORIA_FINAL_2.md`.
   re-auditoria independente não encontrou mascaramento
   (`docs/FASE3_REAUDITORIA_FINAL_2.md`). As decisões P-01–P-52 e
   D-X1–D-X29 foram tomadas pela Debi sob autorização geral do Kauã e
-  aguardam revisão do Atlas. Fase 4 e B0 (opções binárias) **não
-  autorizadas**.
+  aguardam revisão do Atlas.
+- **Fase 4 concluída (engenharia):** motor binário construído
+  (`binary/`); rentabilidade não demonstrada.
+- **Fase 5 encerrada INCONCLUSIVA (11/12/2026):** validação
+  prospectiva encerrada administrativamente; vantagem não comprovada.
+- **Fase 6 concluída (engenharia/simulação):** sistema integrado
+  (`sistema/`) + painel conectado; pronto para simulação, sem
+  operação real.
 - Núcleo de inteligência: memória central SQLite append-only com cadeia de
   hashes (`core/memory.py`), contratos imutáveis (`core/contracts.py`),
   governança por aprovações (`core/governance.py`), biblioteca de estratégias
@@ -39,8 +45,12 @@ Detalhes em `docs/FASE3_REAUDITORIA_FINAL_2.md`.
 - Dados: Coinbase (cripto), Brapi (B3/FIIs, com token) e Yahoo (fallback).
   O holdout `storage/history_4y/` é **fechado** — nenhuma leitura sem
   `HoldoutSession`.
-- Painel visual (somente leitura): Streamlit + Plotly em `dashboard/`,
-  acesso em `localhost:8501`.
+- Painel visual: Streamlit + Plotly em `dashboard/`, acesso em
+  `localhost:8501`. Páginas clássicas somente leitura; página
+  Sistema Integrado registra decisões de simulação. Num clone limpo
+  (sem `storage/` local, fora do Git por segurança) as páginas
+  clássicas explicam a ausência de dados e oferecem demonstração
+  sintética rotulada — ver `dashboard/README.md`.
 
 ## Fase 6 — Sistema integrado em simulação (11/12/2026)
 

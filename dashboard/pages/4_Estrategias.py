@@ -6,17 +6,18 @@ trades e taxa de acerto somam todas as avaliações; EV, PF, R1 p e o IC
 vêm da avaliação de maior amostra de cada estratégia (ver o detalhe).
 """
 
-import sys
-from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
-try:
-    import data_access
-except ImportError:  # execução direta da página fora do multipage
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    import data_access
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from dashboard import common, data_access  # noqa: E402
 
 st.set_page_config(page_title="Estratégias — ORION", layout="wide")
 
@@ -32,6 +33,7 @@ st.markdown(
 )
 
 st.title("Estratégias")
+fonte = common.render_source_banner()
 
 NA = "Dados indisponíveis"
 
@@ -81,10 +83,13 @@ if fn_overview is not None:
 
 selector_detail = (overview or {}).get("selector_detail")
 
+_ov = overview or {}
 st.markdown(
     '<div class="orion-alert">'
-    "<b>Seletor atual: 7/7 ficar_de_fora — nenhuma estratégia aprovada.</b><br>"
-    f"{selector_detail or 'O seletor rejeita todas as estratégias avaliadas e fica de fora.'}"
+    f"<b>Seletor na fonte atual ({fonte['source_label']}): "
+    f"{_ov.get('selector_status', 'indisponível')} "
+    f"({_ov.get('selector_subtitle', 'sem contador')}).</b><br>"
+    f"{selector_detail or 'Sem contador nesta fonte; nenhum número é inventado.'}"
     "</div>",
     unsafe_allow_html=True,
 )
@@ -107,7 +112,10 @@ if strategies is None:
     st.stop()
 
 if not strategies:
-    st.warning("Dados indisponíveis — nenhuma estratégia cadastrada foi retornada.")
+    st.warning(
+        "Nenhuma estratégia nesta fonte "
+        f"({fonte['source_label']}). " + fonte["explicacao"]
+    )
     st.stop()
 
 rows = [
@@ -139,8 +147,11 @@ n_aprovadas = sum(
     if str(s.get("status") or "").strip().lower() == "aprovada"
 )
 st.markdown(
-    f"<p class='orion-note'>{len(strategies)} estratégia(s) cadastrada(s) · "
-    f"{n_aprovadas} aprovada(s). Nenhuma estratégia aprovada até o momento.</p>",
+    f"<p class='orion-note'>{len(strategies)} estratégia(s) na fonte "
+    f"atual ({fonte['source_label']}) · {n_aprovadas} aprovada(s)."
+    + (" Nenhuma estratégia aprovada — ficar de fora é o resultado "
+       "científico registrado." if n_aprovadas == 0 else "")
+    + "</p>",
     unsafe_allow_html=True,
 )
 

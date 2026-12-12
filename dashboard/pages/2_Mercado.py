@@ -4,8 +4,6 @@ Fonte: dados históricos em storage/history/ (2 anos), via data_access.
 Nunca lê o holdout (storage/history_4y/).
 """
 
-import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -13,11 +11,14 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
-try:
-    import data_access
-except ImportError:  # execução direta da página fora do multipage
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    import data_access
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from dashboard import common, data_access  # noqa: E402
 
 st.set_page_config(page_title="Mercado — ORION", layout="wide")
 
@@ -32,9 +33,12 @@ st.markdown(
 )
 
 st.title("Mercado")
+fonte = common.render_source_banner()
 st.markdown(
-    '<p class="orion-note">Dados históricos (storage/history/, 2 anos). '
-    "Somente leitura — nenhuma cotação ao vivo.</p>",
+    '<p class="orion-note">Séries históricas da fonte indicada acima '
+    "(storage/history/, 2 anos, quando presentes). Somente leitura "
+    "nesta página — cotação atual real (Coinbase) e decisão de "
+    "simulação ficam na página Sistema Integrado.</p>",
     unsafe_allow_html=True,
 )
 
@@ -54,7 +58,10 @@ def safe_call(fn_name, *args, default=None):
 assets = safe_call("get_market_assets", default=[]) or []
 
 if not assets:
-    st.warning("Dados indisponíveis — nenhum ativo monitorado foi retornado pela camada de dados.")
+    st.warning(
+        "Nenhuma série histórica nesta fonte "
+        f"({fonte['source_label']}). " + fonte["explicacao"]
+    )
     st.stop()
 
 labels = []
@@ -189,7 +196,7 @@ st.divider()
 st.subheader("Comparação entre ativos — retorno normalizado")
 st.markdown(
     '<p class="orion-note">Retorno normalizado no período comum (base 100 no primeiro dia comum). '
-    "Somente séries 1d. Dados históricos (storage/history/, 2 anos).</p>",
+    f"Somente séries 1d da fonte atual ({fonte['source_label']}).</p>",
     unsafe_allow_html=True,
 )
 

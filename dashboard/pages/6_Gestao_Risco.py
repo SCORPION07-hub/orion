@@ -4,31 +4,28 @@ Exposição, limites documentados, perdas registradas, indicadores de
 risco, alertas de anomalia e estado dos mecanismos de proteção.
 Nunca lê o holdout (storage/history_4y/).
 """
-import sys
-from pathlib import Path
 
 import streamlit as st
 
-DASHBOARD_DIR = Path(__file__).resolve().parents[1]
-if str(DASHBOARD_DIR) not in sys.path:
-    sys.path.insert(0, str(DASHBOARD_DIR))
+import sys
+from pathlib import Path
 
-try:
-    import data_access
-except Exception:
-    data_access = None
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from dashboard import common, data_access  # noqa: E402
 
 st.set_page_config(page_title="Gestão de Risco — ORION", layout="wide")
 st.title("Gestão de Risco")
 st.caption("Módulo F · Somente leitura — o painel não altera nenhum dado.")
+fonte = common.render_source_banner()
 
 INDISPONIVEL = "Dados indisponíveis"
 
 
 def safe_call(fn_name, *args, **kwargs):
     """Chama data_access com segurança; devolve None se indisponível."""
-    if data_access is None:
-        return None
     try:
         return getattr(data_access, fn_name)(*args, **kwargs)
     except Exception as exc:  # noqa: BLE001 - exibir motivo, não quebrar a página
@@ -36,22 +33,23 @@ def safe_call(fn_name, *args, **kwargs):
         return None
 
 
-if data_access is None:
-    st.info(
-        "A camada de dados (`dashboard/data_access.py`) ainda não está "
-        "disponível. Os limites abaixo são os documentados no código; "
-        "as seções de dados reais indicam onde eles aparecerão."
-    )
-
 # ---------------------------------------------------------------------------
 # Estado dos mecanismos de proteção — destaque obrigatório
 # ---------------------------------------------------------------------------
-st.error(
-    "⚠️ SEM PROTEÇÃO ATIVA — A Etapa 5 de risco foi implementada "
-    "(`risk/`), mas NÃO está integrada nem aprovada como mecanismo "
-    "operacional. O módulo `risk/` está órfão do núcleo (I-09): sem dono "
-    "e sem ativação. Nenhum limite desta página protege uma operação real "
-    "hoje."
+st.info(
+    "✅ **Proteção ativa em simulação:** no sistema integrado "
+    "(Fase 6), o controle de risco é obrigatório no pipeline e pode "
+    "bloquear a decisão CALL/PUT/AGUARDAR; falha de dados, relógio "
+    "fora do limite ou integridade não comprovada também bloqueiam, "
+    "com registro. Veja a página Sistema Integrado."
+)
+st.warning(
+    "⚠️ **Sem operação real:** não há ordens, corretora nem dinheiro "
+    "real autorizados — portanto nenhuma proteção de operação real "
+    "está ativa, porque não existe operação. O módulo spot `risk/` "
+    "segue fora do motor spot (limitação histórica I-09); os limites "
+    "documentados abaixo são desse módulo e não protegem operação "
+    "alguma hoje."
 )
 
 # ---------------------------------------------------------------------------
@@ -141,9 +139,10 @@ if trades:
 else:
     st.write(INDISPONIVEL)
 st.caption(
-    "Fato verificado (auditoria): EXP-1 BTC 1h TrendRSI −53,64% e "
-    "EXP-2 (V2) −44,31% — ambas descartadas. Maior drawdown observado "
-    "na demo do módulo de risco: 58,43% (I-35)."
+    "Registro histórico (auditoria de consolidação, 10/12/2026): "
+    "EXP-1 BTC 1h TrendRSI −53,64% e EXP-2 (V2) −44,31%, ambas "
+    "descartadas; maior drawdown na demo do módulo de risco: "
+    "58,43% (I-35)."
 )
 
 # ---------------------------------------------------------------------------
@@ -176,8 +175,9 @@ if experiments:
 else:
     st.write(INDISPONIVEL)
     st.caption(
-        "Valores verificados: EXP-1 TrendRSI PF 0,79; EXP-1 MACD PF 1,31. "
-        "Drawdown por experimento: dados indisponíveis."
+        f"Nenhum experimento nesta fonte ({fonte['source_label']}). "
+        "Registro histórico (10/12/2026): EXP-1 TrendRSI PF 0,79; "
+        "EXP-1 MACD PF 1,31."
     )
 
 # ---------------------------------------------------------------------------
@@ -185,8 +185,10 @@ else:
 # ---------------------------------------------------------------------------
 st.header("Alertas de anomalia")
 st.markdown(
-    "Somente anomalias registradas na auditoria de 10/12/2026 — "
-    "nenhum alerta novo é inventado aqui:\n"
+    "Anomalias registradas na auditoria de consolidação de "
+    "10/12/2026 (registro histórico; depois dela houve a correção "
+    "total da Fase 3 e as Fases 4–6) — nenhum alerta novo é "
+    "inventado aqui:\n"
     "- **I-20 (Q1)** — volume zero real entra no backtest sem registro.\n"
     "- **I-32** — `volume_ratio` distorcido pelos próprios volumes zero "
     "(via SMA20).\n"
@@ -204,6 +206,12 @@ st.markdown(
 st.header("Estado dos mecanismos de proteção")
 st.dataframe(
     [
+        {"mecanismo": "Risco obrigatório no pipeline (Fase 6)",
+         "estado": "ATIVO em simulação — pode bloquear a decisão",
+         "evidência": "sistema/pipeline.py + binary/risk.py; página Sistema Integrado"},
+        {"mecanismo": "Bloqueio por falha de dados/relógio/integridade",
+         "estado": "ATIVO em simulação — estado seguro AGUARDAR",
+         "evidência": "sistema/monitor.py (Fase 6)"},
         {"mecanismo": "Limite de drawdown (10%)",
          "estado": "Implementado, NÃO integrado, NÃO aprovado",
          "evidência": "risk/limits.py; I-09; I-35 (demo 58,43%)"},
@@ -217,13 +225,16 @@ st.dataframe(
          "estado": "Por convenção, não imposto em código",
          "evidência": "I-39 (estado desconhecido passa como aprovado)"},
         {"mecanismo": "Gate do holdout na camada de dados",
-         "estado": "NÃO EXISTE (B-02 / H1)",
-         "evidência": "Auditoria 10/12/2026, B-02"},
+         "estado": "Histórico 10/12/2026: não existia (B-02 / H1); "
+                   "painel nunca lê storage/history_4y/",
+         "evidência": "Auditoria de consolidação, 10/12/2026, B-02"},
     ],
     width="stretch",
 )
-st.error(
-    "Conclusão: não há nenhuma proteção ativa. Nenhum mecanismo acima "
-    "pode ser apresentado como proteção operacional — a Etapa 5 aguarda "
-    "integração e aprovação."
+st.info(
+    "Conclusão: proteção ativa existe **em simulação** (risco "
+    "obrigatório e bloqueios do sistema integrado). Proteção de "
+    "operação real não existe porque operação real não é autorizada "
+    "nem executada. Os mecanismos spot acima são registro histórico "
+    "e não devem ser apresentados como proteção operacional."
 )

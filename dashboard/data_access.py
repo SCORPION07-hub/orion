@@ -8,7 +8,13 @@ Regras de segurança (não relaxar):
   SOMENTE ``storage/history/`` (2 anos).
 - Se o banco estiver ausente ou uma tabela vazia, as funções retornam
   ``None``/vazio — nunca levantam exceção para a página. A página mostra
-  "Dados indisponíveis".
+  a explicação de ausência de ``get_data_source_status()`` (clone sem
+  dados locais não é defeito nem banco corrompido).
+- Modo DEMONSTRAÇÃO SINTÉTICA (``set_demo_mode(True)`` ou variável
+  ``ORION_DASHBOARD_DEMO=1``): as leituras passam para o pacote
+  sintético de ``dashboard.demo_data`` (diretório temporário fora de
+  ``storage/``), sempre rotulado. Nunca escreve por cima de dados
+  reais nem se apresenta como banco oficial.
 
 Cache: TTL simples de 60 s por função (dicionário + timestamp) e
 ``clear_cache()`` para invalidar tudo.
@@ -25,6 +31,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import sqlite3
 import subprocess
 import time
@@ -34,10 +41,138 @@ from urllib.parse import quote
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+# Caminhos REAIS (dados locais; fora do Git por desenho de segurança).
 DB_PATH = REPO_ROOT / "storage" / "memory" / "orion_memory.sqlite"
 HISTORY_DIR = REPO_ROOT / "storage" / "history"  # 2 anos — NUNCA history_4y/
 REPORTS_DIR = REPO_ROOT / "storage" / "reports"
 CHECKPOINT_FILE = REPO_ROOT / "storage" / "memory" / "checkpoint_state.json"
+
+_DEMO_ENV = os.environ.get("ORION_DASHBOARD_DEMO", "").strip().lower()
+_demo_mode = _DEMO_ENV in {"1", "true", "sim", "yes"}
+
+
+def demo_mode() -> bool:
+    """True se o modo demonstração sintética está ligado."""
+    return _demo_mode
+
+
+def set_demo_mode(enabled: bool) -> None:
+    """Liga/desliga a demonstração sintética (invalida o cache)."""
+    global _demo_mode
+    _demo_mode = bool(enabled)
+    clear_cache()
+
+
+def _demo_root() -> Path:
+    from dashboard.demo_data import demo_root
+
+    return demo_root()
+
+
+def _db_path() -> Path:
+    return (_demo_root() / "memory" / "orion_memory.sqlite"
+            if _demo_mode else DB_PATH)
+
+
+def _history_dir() -> Path:
+    return _demo_root() / "history" if _demo_mode else HISTORY_DIR
+
+
+def _reports_dir() -> Path:
+    return _demo_root() / "reports" if _demo_mode else REPORTS_DIR
+
+
+def _checkpoint_file() -> Path:
+    return (_demo_root() / "memory" / "checkpoint_state.json"
+            if _demo_mode else CHECKPOINT_FILE)
+
+
+def get_data_source_status() -> dict:
+    """Fonte efetiva das páginas clássicas, sem ambiguidade.
+
+    ``mode``: ``real`` (banco local presente), ``ausente`` (clone sem
+    dados locais — esperado, não é corrupção) ou ``demonstracao``
+    (pacote sintético rotulado). Inclui a orientação exibida ao
+    proprietário em cada caso.
+    """
+    real_db = DB_PATH.exists()
+    real_history = HISTORY_DIR.exists() and any(HISTORY_DIR.glob("*/*.csv"))
+    if _demo_mode:
+        mode = "demonstracao"
+        titulo = "DEMONSTRAÇÃO SINTÉTICA ligada"
+        explicacao = (
+            "Você está vendo dados fictícios gerados em código, só para "
+            "conhecer as telas. Não são dados reais do ORION, não são "
+            "evidência de mercado nem de rentabilidade. Desligue a "
+            "demonstração na barra lateral para voltar à fonte real."
+        )
+    elif real_db or real_history:
+        mode = "real"
+        titulo = "Dados locais reais"
+        explicacao = (
+            "Lendo o banco e o histórico locais desta instalação "
+            "(somente leitura). A página Sistema Integrado mostra o "
+            "sistema de simulação da Fase 6."
+        )
+    else:
+        mode = "ausente"
+        titulo = "Dados locais ausentes neste clone (esperado)"
+        explicacao = (
+            "O banco de memória e o histórico de séries vivem só na "
+            "máquina onde o ORION foi desenvolvido e não são publicados "
+            "no GitHub, por segurança. Por isso as páginas clássicas "
+            "nascem sem contadores neste computador — não é defeito, "
+            "não é banco corrompido e nenhum dado foi perdido. Para "
+            "conhecer as telas, ligue a demonstração sintética na barra "
+            "lateral. Para ver os dados reais, copie manualmente a "
+            "pasta storage/ da máquina de origem para a raiz deste "
+            "clone (nunca o holdout storage/history_4y/). A página "
+            "Sistema Integrado funciona sem esses dados, em simulação."
+        )
+    return {
+        "mode": mode,
+        "demo": _demo_mode,
+        "titulo": titulo,
+        "explicacao": explicacao,
+        "db_present": real_db,
+        "history_present": bool(real_history),
+        "db_path": "storage/memory/orion_memory.sqlite",
+        "history_path": "storage/history/",
+        "source_label": {
+            "real": "dados locais reais (somente leitura)",
+            "ausente": "dados locais ausentes neste clone",
+            "demonstracao": "DEMONSTRAÇÃO SINTÉTICA (dados fictícios)",
+        }[mode],
+    }
+
+
+def get_project_state() -> dict:
+    """Estado verdadeiro atual das fases (fonte: relatórios do repo)."""
+    return {
+        "atualizado_em": "11/12/2026",
+        "fases": [
+            {"fase": "Fase 3", "estado": "encerrada",
+             "detalhe": "correção total dos defeitos e encerramento "
+                        "documental (docs/RELATORIO_ENCERRAMENTO_FASE3.md)"},
+            {"fase": "Fase 4", "estado": "concluída (engenharia)",
+             "detalhe": "motor binário construído (binary/); "
+                        "rentabilidade não demonstrada"},
+            {"fase": "Fase 5", "estado": "encerrada INCONCLUSIVA",
+             "detalhe": "validação prospectiva encerrada "
+                        "administrativamente; vantagem não comprovada"},
+            {"fase": "Fase 6", "estado": "concluída (engenharia/simulação)",
+             "detalhe": "sistema integrado (sistema/) + página Sistema "
+                        "Integrado; pronto para simulação, sem operação real"},
+        ],
+        "veredito": (
+            "Nenhuma estratégia com vantagem estatística demonstrada; "
+            "rentabilidade não comprovada. O sistema aguarda/fica de "
+            "fora quando não há evidência — comportamento correto, "
+            "não defeito."
+        ),
+        "operacao_real": "nenhuma — sem ordens, sem corretora, "
+                         "sem dinheiro real",
+    }
 
 _CACHE_TTL_S = 60
 _cache: dict[str, tuple[float, object]] = {}
@@ -52,6 +187,7 @@ def clear_cache() -> None:
 
 
 def _cached(key: str, loader):
+    key = f"{'demo' if _demo_mode else 'real'}:{key}"
     now = time.monotonic()
     hit = _cache.get(key)
     if hit is not None and now - hit[0] < _CACHE_TTL_S:
@@ -63,9 +199,10 @@ def _cached(key: str, loader):
 
 def _connect() -> sqlite3.Connection | None:
     """Abre o SQLite em modo somente leitura. None se o arquivo não existir."""
-    if not DB_PATH.exists():
+    path = _db_path()
+    if not path.exists():
         return None
-    uri = "file:" + quote(str(DB_PATH)) + "?mode=ro"
+    uri = "file:" + quote(str(path)) + "?mode=ro"
     con = sqlite3.connect(uri, uri=True)
     con.row_factory = sqlite3.Row
     return con
@@ -157,8 +294,8 @@ def get_overview() -> dict:
         )
         last_checkpoint = None
         try:
-            if CHECKPOINT_FILE.exists():
-                cp = json.loads(CHECKPOINT_FILE.read_text(encoding="utf-8"))
+            if _checkpoint_file().exists():
+                cp = json.loads(_checkpoint_file().read_text(encoding="utf-8"))
                 last_checkpoint = cp.get("checkpoint_id")
         except (OSError, ValueError):
             last_checkpoint = None
@@ -169,7 +306,38 @@ def get_overview() -> dict:
         total_recs = _scalar("SELECT COUNT(*) FROM recommendations")
         ficar_de_fora = int(ficar_de_fora or 0)
         total_recs = int(total_recs or 0)
+        fonte = get_data_source_status()
+        if total_recs == 0:
+            selector_status = ("demonstração sintética" if _demo_mode
+                               else "indisponível neste clone")
+            selector_detail = (
+                "Sem recomendações na fonte atual "
+                f"({fonte['source_label']}); nenhum contador é "
+                "inventado. No banco real, o seletor manda ficar de "
+                "fora por ausência de evidência — resultado científico, "
+                "não defeito."
+            )
+        elif ficar_de_fora == total_recs:
+            selector_status = "ficar de fora"
+            selector_detail = (
+                f"Seletor {ficar_de_fora}/{total_recs} ficar_de_fora "
+                f"({fonte['source_label']}): nenhuma estratégia "
+                "aprovada para operar. " + (
+                    "Contadores fictícios da demonstração."
+                    if _demo_mode else
+                    "Não é falha: é o estado verificado — o ORION sabe "
+                    "quando não operar.")
+            )
+        else:
+            selector_status = "recomendações mistas"
+            selector_detail = (
+                f"Seletor {ficar_de_fora}/{total_recs} ficar_de_fora "
+                f"({fonte['source_label']})."
+            )
         return {
+            "data_mode": fonte["mode"],
+            "data_source_label": fonte["source_label"],
+            "db_present": fonte["db_present"],
             "db_integrity": integrity,
             "db_tables": total_tables,
             "db_rows": total_rows,
@@ -181,94 +349,150 @@ def get_overview() -> dict:
             "trades_count": int(counts.get("trades", 0)),
             "hypotheses_count": int(counts.get("hypotheses", 0)),
             "approvals_count": int(counts.get("approvals", 0)),
-            "selector_status": "parado",
-            "selector_detail": (
-                f"Seletor {ficar_de_fora}/{total_recs} ficar_de_fora "
-                f"({ficar_de_fora}/{total_recs} recomendações "
-                "ficar_de_fora; nenhuma estratégia aprovada para operar). "
-                "Não é falha: é o estado verificado — o ORION sabe quando "
-                "não operar."
+            "selector_status": selector_status,
+            "selector_subtitle": (
+                f"{ficar_de_fora}/{total_recs} ficar_de_fora"
+                if total_recs else "sem recomendações nesta fonte"
             ),
+            "selector_detail": selector_detail,
         }
 
     return _cached("overview", _load)
 
 
 # ------------------------------------------------------------ module status
+def _pacote_presente(nome: str) -> bool:
+    """Medição simples e honesta: o pacote existe neste clone?"""
+    return (REPO_ROOT / nome).is_dir()
+
+
 def get_module_status() -> list[dict]:
-    """Estado de cada módulo, com a evidência no detalhe."""
+    """Estado de cada módulo, com a base da afirmação no detalhe.
+
+    Nada aqui finge medir processo: ``basis`` diz se o estado vem de
+    presença da fonte de dados, presença do código neste clone ou
+    contagem viva. Ausência de dado local é rotulada como tal — nunca
+    como módulo "parado"/quebrado.
+    """
 
     def _load() -> list[dict]:
         counts = _table_counts()
         assets = get_market_assets()
+        fonte = get_data_source_status()
         db_ok = bool(counts)
+        sem_dados = "sem dados locais neste clone"
         return [
             {
                 "name": "core",
-                "status": "operacional" if db_ok else "parado",
+                "status": "operacional" if db_ok else sem_dados,
+                "basis": "presença da fonte (banco de memória)",
                 "detail": (
-                    "core/ com contracts, governance, library e memory; "
-                    f"banco íntegro com {sum(counts.values())} linhas em "
-                    f"{len(counts)} tabelas."
-                    if db_ok
-                    else "Banco indisponível."
+                    "core/ presente; banco "
+                    f"({fonte['source_label']}) com "
+                    f"{sum(counts.values())} linhas em {len(counts)} tabelas."
+                    if db_ok else
+                    "core/ presente neste clone; o banco de memória "
+                    "não foi publicado no GitHub (segurança). Ligue a "
+                    "demonstração sintética ou copie storage/ da "
+                    "máquina de origem."
                 ),
             },
             {
                 "name": "data",
-                "status": "operacional" if assets else "parado",
+                "status": "operacional" if assets else sem_dados,
+                "basis": "presença da fonte (séries históricas)",
                 "detail": (
-                    f"Coletores brapi/coinbase/yahoo; {len(assets)} séries "
-                    "em storage/history/ (2 anos)."
-                    if assets
-                    else "Nenhuma série encontrada em storage/history/."
+                    f"{len(assets)} séries em {fonte['history_path']} "
+                    f"({fonte['source_label']}). Cotação atual real: "
+                    "página Sistema Integrado (Coinbase, simulação)."
+                    if assets else
+                    "Nenhuma série em storage/history/ neste clone "
+                    "(histórico não publicado). Cotação atual real: "
+                    "página Sistema Integrado (Coinbase, simulação)."
                 ),
             },
             {
                 "name": "indicators",
-                "status": "operacional",
-                "detail": (
-                    "indicators/ com compute, momentum, trend, volume e "
-                    "warmup; indicadores usados nas 15 avaliações."
-                ),
+                "status": "código presente" if _pacote_presente("indicators")
+                          else "ausente neste clone",
+                "basis": "presença do código (não é medição de processo)",
+                "detail": "indicators/ com compute, momentum, trend, "
+                          "volume e warmup.",
             },
             {
                 "name": "strategies",
-                "status": "operacional",
+                "status": "código presente" if _pacote_presente("strategies")
+                          else "ausente neste clone",
+                "basis": "presença do código + contagem viva quando há banco",
                 "detail": (
-                    "3 versões (macd v1.0.0, trend_rsi v1.0.0, "
-                    "trend_rsi_breakout v2.0.0); nenhuma aprovada — "
-                    "trend_rsi e trend_rsi_breakout reprovadas, macd em "
-                    "investigação."
+                    "Estratégias spot avaliadas no banco; nenhuma "
+                    "aprovada — seletor ficar de fora é resultado "
+                    "científico, não defeito."
+                    if db_ok else
+                    "Código presente; avaliações vivem no banco local "
+                    "ausente neste clone. Nenhuma estratégia aprovada "
+                    "foi registrada nas fases encerradas."
                 ),
             },
             {
+                "name": "binary (motor binário, Fase 4)",
+                "status": "código presente" if _pacote_presente("binary")
+                          else "ausente neste clone",
+                "basis": "presença do código",
+                "detail": "Motor CALL/PUT/AGUARDAR construído na Fase 4 "
+                          "e integrado na Fase 6. Fase 5 encerrada "
+                          "INCONCLUSIVA: vantagem não comprovada.",
+            },
+            {
+                "name": "sistema integrado (Fase 6)",
+                "status": "operacional (simulação)"
+                          if _pacote_presente("sistema")
+                          else "ausente neste clone",
+                "basis": "presença do código; estado vivo na página "
+                         "Sistema Integrado",
+                "detail": "Pipeline fonte → validação → contexto → "
+                          "estratégias → probabilidade → expectativa → "
+                          "risco → decisão registrada. Só simulação.",
+            },
+            {
                 "name": "risk",
-                "status": "não operacional",
+                "status": "proteção ativa em simulação; sem operação real",
+                "basis": "código + desenho do pipeline (Fase 6)",
                 "detail": (
-                    "risk/ implementada (guards, limits, manager, sizing), "
-                    "mas não integrada nem aprovada (Etapa 5, suspensa sob "
-                    "o novo objetivo de opções binárias)."
+                    "Dois fatos: (1) no sistema integrado, o controle "
+                    "de risco é obrigatório e pode bloquear a decisão "
+                    "de simulação; (2) não existe operação real "
+                    "autorizada, logo nenhuma proteção de operação "
+                    "real está ativa — porque não há operação. O "
+                    "módulo spot risk/ segue fora do motor spot "
+                    "(limitação histórica I-09)."
                 ),
             },
             {
                 "name": "learning",
-                "status": "operacional",
+                "status": "código presente" if _pacote_presente("learning")
+                          else "ausente neste clone",
+                "basis": "presença do código + contagem viva quando há banco",
                 "detail": (
-                    "learning/ com engine, selector, lab e monitor; "
-                    f"{counts.get('learnings', 0)} aprendizados registrados. "
-                    "Ressalva: B5 com 14 aprendizados comprometidos em "
-                    "aberto (ver Auditoria); seletor 7/7 ficar_de_fora."
+                    f"{counts.get('learnings', 0)} aprendizados na fonte "
+                    f"atual ({fonte['source_label']}). Achado histórico "
+                    "B5 (auditoria de consolidação, 10/12/2026): 14 "
+                    "aprendizados comprometidos em aberto — número "
+                    "histórico datado, não contador vivo."
+                    if db_ok else
+                    "Código presente; aprendizados vivem no banco "
+                    "local ausente neste clone. Achado histórico B5 "
+                    "(10/12/2026): 14 comprometidos em aberto — "
+                    "número histórico datado, não contador vivo."
                 ),
             },
             {
                 "name": "dashboard",
                 "status": "operacional",
-                "detail": (
-                    "Central de Controle Visual — Visão Geral e páginas "
-                    "B–G entregues; página Sistema Integrado (Fase 6) "
-                    "conectada ao pacote sistema/ em modo simulação."
-                ),
+                "basis": "esta página está executando",
+                "detail": "Central de Controle: páginas clássicas "
+                          "(somente leitura) + Sistema Integrado "
+                          "(Fase 6, simulação).",
             },
         ]
 
@@ -438,10 +662,15 @@ def get_trades(limit: int = 100) -> list[dict]:
 
 # ------------------------------------------------------------------- market
 def _history_csvs() -> list[Path]:
-    """CSVs de mercado — SOMENTE storage/history/ (nunca history_4y/)."""
-    if not HISTORY_DIR.exists():
+    """CSVs de mercado — SOMENTE storage/history/ (nunca history_4y/).
+
+    No modo demonstração, lê as séries sintéticas rotuladas do pacote
+    de demonstração (fora de storage/).
+    """
+    directory = _history_dir()
+    if not directory.exists():
         return []
-    return sorted(HISTORY_DIR.glob("*/*.csv"))
+    return sorted(directory.glob("*/*.csv"))
 
 
 def get_market_assets() -> list[dict]:
@@ -469,7 +698,13 @@ def get_market_assets() -> list[dict]:
                         "rows": len(rows),
                         "period_start": min(stamps) if stamps else None,
                         "period_end": max(stamps) if stamps else None,
-                        "file": str(path.relative_to(REPO_ROOT)),
+                        "file": (
+                            str(path.relative_to(REPO_ROOT))
+                            if path.is_relative_to(REPO_ROOT)
+                            else f"DEMONSTRAÇÃO SINTÉTICA/{path.parent.name}/"
+                                 f"{path.name}"
+                        ),
+                        "demo": _demo_mode,
                     }
                 )
             except (OSError, ValueError):
@@ -497,9 +732,11 @@ def get_market_series(symbol: str, timeframe: str) -> pd.DataFrame | None:
 
 # -------------------------------------------------------------------- audit
 def get_audit_summary() -> dict:
-    """Resumo da auditoria — valores fixos do documento estático.
+    """Retrato HISTÓRICO da auditoria de consolidação (10/12/2026).
 
-    Fonte: docs/AUDITORIA_CONSOLIDACAO_ORION.md (10/12/2026).
+    Os números são o registro daquela data — NÃO são o estado atual:
+    depois dela houve a correção total da Fase 3 e as Fases 4, 5 e 6.
+    Quem exibe deve rotular fonte e data (``historical=True``).
     """
     return {
         "total": 112,
@@ -512,17 +749,50 @@ def get_audit_summary() -> dict:
         "upgrades_not_started": 20,
         "b5_open": 14,
         "e1_open": True,
-        "source": "docs/AUDITORIA_CONSOLIDACAO_ORION.md (10/12/2026)",
+        "historical": True,
+        "date": "10/12/2026",
+        "source": "docs/AUDITORIA_CONSOLIDACAO_ORION.md (10/12/2026) — "
+                  "retrato histórico, superado pela correção da Fase 3 "
+                  "e pelas Fases 4–6",
+        "current_note": "Estado atual: Fase 3 encerrada após correção "
+                        "total; Fase 4 motor construído; Fase 5 "
+                        "INCONCLUSIVA; Fase 6 sistema integrado em "
+                        "simulação. Ver get_project_state().",
     }
 
 
 def get_test_status() -> dict:
-    """Suíte de testes — valores fixos da verificação independente."""
-    return {
-        "tests": 580,
-        "failures": 0,
-        "source": "Auditoria 10/12/2026 (verificação independente)",
-    }
+    """Testes: contagem medida no código + última execução documentada.
+
+    ``tests`` é a contagem automática de funções ``test_*`` em
+    ``tests/`` neste clone (medição, não promessa de aprovação).
+    A última execução completa documentada é a da Fase 6
+    (1.306 testes, 0 falhas, 11/12/2026).
+    """
+
+    def _load() -> dict:
+        total = 0
+        tests_dir = REPO_ROOT / "tests"
+        if tests_dir.is_dir():
+            for path in tests_dir.glob("test_*.py"):
+                try:
+                    total += path.read_text(
+                        encoding="utf-8", errors="replace"
+                    ).count("\n    def test_") + path.read_text(
+                        encoding="utf-8", errors="replace"
+                    ).count("\ndef test_")
+                except OSError:
+                    continue
+        return {
+            "tests": total,
+            "failures": None,
+            "source": "contagem automática de funções test_* em tests/ "
+                      "neste clone; última execução completa "
+                      "documentada: 1.306 testes, 0 falhas "
+                      "(Fase 6, 11/12/2026)",
+        }
+
+    return _cached("test_status", _load)
 
 
 # ---------------------------------------------------------------------- git
@@ -557,10 +827,11 @@ def get_reports() -> list[dict]:
     """Arquivos em storage/reports/ (recursivo, só leitura)."""
 
     def _load() -> list[dict]:
-        if not REPORTS_DIR.exists():
+        directory = _reports_dir()
+        if not directory.exists():
             return []
         out = []
-        for path in sorted(REPORTS_DIR.rglob("*")):
+        for path in sorted(directory.rglob("*")):
             if path.is_file():
                 try:
                     size_kb = round(path.stat().st_size / 1024, 1)
@@ -569,7 +840,11 @@ def get_reports() -> list[dict]:
                 out.append(
                     {
                         "name": path.name,
-                        "path": str(path.relative_to(REPO_ROOT)),
+                        "path": (
+                            str(path.relative_to(REPO_ROOT))
+                            if path.is_relative_to(REPO_ROOT)
+                            else f"DEMONSTRAÇÃO SINTÉTICA/{path.name}"
+                        ),
                         "size_kb": size_kb,
                     }
                 )
@@ -580,6 +855,10 @@ def get_reports() -> list[dict]:
 
 __all__ = [
     "clear_cache",
+    "demo_mode",
+    "set_demo_mode",
+    "get_data_source_status",
+    "get_project_state",
     "get_overview",
     "get_module_status",
     "get_experiments",

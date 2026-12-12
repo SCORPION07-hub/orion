@@ -25,6 +25,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
 
 def _numero(nome, valor):
     if isinstance(valor, bool) or not isinstance(valor, (int, float)) \
@@ -49,7 +51,9 @@ class SystemConfig:
     expiry_minutes: int = 15      # hipótese inicial, a validar
     grade_minutes: int = 5
     settle_seconds: int = 180
-    data_dir: Path = Path("storage/sistema")
+    # Ancorado na raiz do repo: CLI e painel leem o MESMO registry
+    # independentemente do diretório de execução (auditoria 11/12/2026).
+    data_dir: Path = REPO_ROOT / "storage" / "sistema"
     trailing_candles: int = 300
     clock_limit_seconds: float = 1.0
     stale_limit_seconds: int = 180
@@ -83,7 +87,11 @@ class SystemConfig:
                                self.custo_por_operacao) < 1.0:
             raise ValueError("custo_por_operacao fora de [0, 1): "
                              f"{self.custo_por_operacao!r}")
-        object.__setattr__(self, "data_dir", Path(self.data_dir))
+        data_dir = Path(self.data_dir)
+        if not data_dir.is_absolute():
+            # Relativo também ancora na raiz do repo, nunca no CWD.
+            data_dir = REPO_ROOT / data_dir
+        object.__setattr__(self, "data_dir", data_dir)
 
     @classmethod
     def from_env(cls, env=None) -> "SystemConfig":

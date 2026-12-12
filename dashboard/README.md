@@ -11,8 +11,11 @@ aviso fica visível permanentemente na página do sistema.
 
 ## Como abrir no seu computador
 
-Pré-requisito: Python 3.12 (versão do ambiente do projeto) e o código
-do repositório clonado/baixado. Na raiz do repositório:
+Pré-requisito: Python **3.12** (versão do ambiente do projeto —
+versões mais novas não têm pacotes prontos para os pins e tentam
+compilar) e o código do repositório clonado/baixado. No Windows, se
+houver outro Python instalado, force o 3.12 com `py -3.12` (instale
+com `py install 3.12` se faltar). Na raiz do repositório:
 
 Linux/macOS:
 
@@ -25,7 +28,7 @@ python3 -m venv .venv
 Windows (PowerShell):
 
 ```powershell
-py -m venv .venv
+py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\streamlit run dashboard/app.py --server.port 8501 --server.address localhost
 ```
@@ -118,25 +121,42 @@ lido pelo painel.
 - O SQLite é aberto **sempre por URI em `mode=ro`**
   (`sqlite3.connect('file:...?mode=ro', uri=True)`); apenas `SELECT`s.
   Nenhuma escrita, nenhuma tabela criada, nenhum `journal_mode`.
-- Se o banco estiver ausente ou uma tabela vazia, as funções retornam
-  `None`/vazio e a página mostra **"Dados indisponíveis"** — nunca é
-  inventado dado.
+- Se o banco estiver ausente, as funções retornam `None`/vazio e a
+  página explica a ausência (clone sem dados locais) com orientação
+  — nunca é inventado dado nem criado arquivo.
 - O holdout (`storage/history_4y/`) está **excluído**: os globs de mercado
   miram somente `storage/history/` (2 anos).
 - Nenhum commit é feito pelo painel.
 
-## Fontes de dados
+## Fontes de dados e política de ausência/demonstração
 
-- Banco SQLite: `storage/memory/orion_memory.sqlite` (17 tabelas,
-  21.927 linhas; modo somente leitura).
-- Séries de mercado: `storage/history/` — brapi (PETR4, VALE3 1d),
-  coinbase (BTC 1h e 1d, ETH 1d), yahoo (HGLG11, MXRF11 1d).
-- Relatórios: `storage/reports/`.
-- Auditoria: `docs/AUDITORIA_CONSOLIDACAO_ORION.md` (10/12/2026) —
-  112 problemas, 52 decisões pendentes; valores fixos no código porque o
-  documento é estático.
-- Testes: 580 testes, 0 falhas (verificação independente, auditoria
-  10/12/2026).
+O banco de memória, o histórico de séries e os relatórios vivem em
+`storage/` na máquina de desenvolvimento e **não são publicados no
+GitHub** (`.gitignore`, por segurança). Num clone limpo:
+
+- as páginas clássicas exibem o banner **"Dados locais ausentes
+  neste clone (esperado)"** explicando a causa — não é defeito, não
+  é banco corrompido, nenhum contador é inventado e nenhum arquivo
+  é criado;
+- o interruptor **"Demonstração sintética"** na barra lateral liga
+  dados fictícios gerados em código (`dashboard/demo_data.py`,
+  diretório temporário fora de `storage/`), rotulados
+  **DEMONSTRAÇÃO SINTÉTICA** em todas as telas e registros — só para
+  conhecer o painel, nunca misturados aos dados reais;
+- para ver os dados reais, copie manualmente a pasta `storage/` da
+  máquina de origem para a raiz do clone (nunca o holdout
+  `storage/history_4y/`);
+- a página **Sistema Integrado** funciona sem esses dados, em
+  simulação, com registry próprio em `storage/sistema/`.
+
+Fontes quando presentes: banco SQLite
+`storage/memory/orion_memory.sqlite` (somente leitura), séries em
+`storage/history/` (brapi, coinbase, yahoo), relatórios em
+`storage/reports/`. Contadores históricos (auditoria de
+consolidação, 10/12/2026) são exibidos rotulados como retrato
+daquela data, com fonte — não como estado atual. O contador de
+testes é medido no código (funções `test_*` em `tests/`), com a
+última execução completa documentada ao lado.
 
 ## Camada de dados — `dashboard/data_access.py`
 
@@ -146,7 +166,7 @@ não escrevam queries próprias):
 | Função | Retorno |
 |---|---|
 | `get_overview()` | dict com integridade, tabelas/linhas, checkpoint, última atualização, contagens e estado do seletor |
-| `get_module_status()` | lista de `{name, status, detail}`; status em `operacional`, `parado`, `não implementado`, `não operacional` |
+| `get_module_status()` | lista de `{name, status, detail, basis}`; `basis` declara se o estado é medição, presença de fonte ou presença de código |
 | `get_experiments()` | lista de experimentos + avaliações + hipótese e veredito |
 | `get_strategies()` | lista de `{name, status, trades, win_rate, ev, ci_low, ci_high, pf, r1_p, detail}`; nenhuma aprovada; ICs só quando existem no banco |
 | `get_learnings()` | lista de learnings (`learning_id, title, statement, confidence, created_at`) |
@@ -154,11 +174,14 @@ não escrevam queries próprias):
 | `get_trades(limit=100)` | lista de trades mais recentes |
 | `get_market_assets()` | lista de `{symbol, source, timeframe, rows, period_start, period_end, file}` por glob em `storage/history/` |
 | `get_market_series(symbol, timeframe)` | DataFrame OHLCV com índice datetime, ou `None` |
-| `get_audit_summary()` | dict fixo da auditoria (112 / 12 / 73 / 27, 52 decisões, B5 14, E1 aberto) |
-| `get_test_status()` | dict fixo `{tests: 580, failures: 0, ...}` |
+| `get_audit_summary()` | retrato histórico rotulado da auditoria de 10/12/2026 (`historical=True`) |
+| `get_test_status()` | contagem automática de funções `test_*` + última execução documentada |
 | `get_git_log(n=15)` | lista de `{sha, message, date}` via `git log` |
 | `get_reports()` | lista de `{name, path, size_kb}` de `storage/reports/` |
 | `clear_cache()` | invalida o cache TTL (60 s) de todas as funções |
+| `get_data_source_status()` | fonte efetiva: `real` / `ausente` / `demonstracao`, com explicação ao proprietário |
+| `set_demo_mode(bool)` / `demo_mode()` | liga/desliga a demonstração sintética rotulada |
+| `get_project_state()` | estado atual das Fases 3–6 e veredito (fonte única dos textos) |
 
 ### Como importar
 

@@ -1,31 +1,36 @@
 """Módulo G — Auditoria (somente leitura).
 
-Resumo, tabela dos 112 problemas (extraída do relatório de auditoria),
-erros por módulo, histórico de eventos, integridade dos registros,
-testes, pendências e histórico de alterações.
-Nunca lê o holdout (storage/history_4y/).
+Retrato HISTÓRICO da auditoria de consolidação de 10/12/2026 (112
+problemas), rotulado como histórico, ao lado do estado atual das
+fases e da integridade viva da fonte de dados. Nunca lê o holdout
+(storage/history_4y/).
 """
 import re
-import sys
-from pathlib import Path
 
 import streamlit as st
 
-DASHBOARD_DIR = Path(__file__).resolve().parents[1]
+import sys
+from pathlib import Path
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from dashboard import common, data_access  # noqa: E402
+
 AUDIT_DOC = REPO_ROOT / "docs" / "AUDITORIA_CONSOLIDACAO_ORION.md"
-
-if str(DASHBOARD_DIR) not in sys.path:
-    sys.path.insert(0, str(DASHBOARD_DIR))
-
-try:
-    import data_access
-except Exception:
-    data_access = None
 
 st.set_page_config(page_title="Auditoria — ORION", layout="wide")
 st.title("Auditoria")
 st.caption("Módulo G · Somente leitura — o painel não altera nenhum dado.")
+fonte = common.render_source_banner()
+common.render_phase_summary()
+st.info(
+    "As seções de problemas abaixo são o retrato histórico da "
+    "auditoria de consolidação de 10/12/2026. Depois dela houve a "
+    "correção total da Fase 3 e as Fases 4, 5 (INCONCLUSIVA) e 6 — "
+    "não leia os contadores históricos como defeitos atuais."
+)
 
 INDISPONIVEL = "Dados indisponíveis"
 
@@ -72,8 +77,6 @@ BLOCKERS_FALLBACK = [
 
 def safe_call(fn_name, *args, **kwargs):
     """Chama data_access com segurança; devolve None se indisponível."""
-    if data_access is None:
-        return None
     try:
         return getattr(data_access, fn_name)(*args, **kwargs)
     except Exception as exc:  # noqa: BLE001 - exibir motivo, não quebrar a página
@@ -129,41 +132,35 @@ def parse_audit_problems(path):
 # ---------------------------------------------------------------------------
 # 1. Resumo
 # ---------------------------------------------------------------------------
-st.header("Resumo da auditoria")
-summary = safe_call("get_audit_summary")
-if summary is None:
-    # Valores do relatório de auditoria de 10/12/2026 (fatos verificados).
-    summary = {
-        "total": 112, "blockers": 12, "important": 73, "minor": 27,
-        "known": 76, "new": 36, "decisions_pending": 52,
-        "upgrades_not_started": 20, "b5_open": 14, "e1_open": True,
-        "source": "docs/AUDITORIA_CONSOLIDACAO_ORION.md (10/12/2026)",
-    }
-    st.caption("Resumo a partir do relatório de auditoria (camada de dados indisponível).")
+st.header("Resumo da auditoria de consolidação (retrato de 10/12/2026)")
+summary = safe_call("get_audit_summary") or {}
 col1, col2, col3, col4 = st.columns(4)
-col1.metric("Problemas (total)", summary.get("total", INDISPONIVEL))
-col2.metric("Bloqueadores", summary.get("blockers", INDISPONIVEL))
-col3.metric("Importantes", summary.get("important", INDISPONIVEL))
-col4.metric("Menores", summary.get("minor", INDISPONIVEL))
+col1.metric("Problemas (10/12/2026)", summary.get("total", INDISPONIVEL))
+col2.metric("Bloqueadores (10/12/2026)", summary.get("blockers", INDISPONIVEL))
+col3.metric("Importantes (10/12/2026)", summary.get("important", INDISPONIVEL))
+col4.metric("Menores (10/12/2026)", summary.get("minor", INDISPONIVEL))
 col1b, col2b, col3b, col4b = st.columns(4)
-col1b.metric("Conhecidos", summary.get("known", INDISPONIVEL))
-col2b.metric("Novos", summary.get("new", INDISPONIVEL))
-col3b.metric("Decisões pendentes", summary.get("decisions_pending", INDISPONIVEL))
-col4b.metric("Upgrades não iniciados", summary.get("upgrades_not_started", INDISPONIVEL))
+col1b.metric("Conhecidos (10/12/2026)", summary.get("known", INDISPONIVEL))
+col2b.metric("Novos (10/12/2026)", summary.get("new", INDISPONIVEL))
+col3b.metric("Decisões pendentes (10/12/2026)", summary.get("decisions_pending", INDISPONIVEL))
+col4b.metric("Upgrades não iniciados (10/12/2026)", summary.get("upgrades_not_started", INDISPONIVEL))
 st.write(
-    f"B5 em aberto: **{summary.get('b5_open', INDISPONIVEL)}** aprendizados · "
-    f"E1 em aberto: **{'sim' if summary.get('e1_open') else 'não'}** · "
+    f"B5 naquela data: **{summary.get('b5_open', INDISPONIVEL)}** "
+    f"aprendizados comprometidos · E1 naquela data: "
+    f"**{'em aberto' if summary.get('e1_open') else 'fechado'}** · "
     f"Fonte: {summary.get('source', INDISPONIVEL)}"
 )
 st.warning(
-    "Veredito científico: o ORION hoje NÃO consegue identificar vantagem "
-    "estatística — só rejeita e fica de fora (7/7), e isso faz corretamente."
+    "Veredito científico atual: nenhuma vantagem estatística "
+    "demonstrada e rentabilidade não comprovada (Fase 5 "
+    "INCONCLUSIVA). O sistema rejeita e fica de fora sem evidência "
+    "— comportamento correto, não defeito."
 )
 
 # ---------------------------------------------------------------------------
 # 2. Tabela dos problemas
 # ---------------------------------------------------------------------------
-st.header("Problemas encontrados")
+st.header("Problemas encontrados (retrato histórico de 10/12/2026)")
 problemas, aviso_parse = parse_audit_problems(AUDIT_DOC)
 if aviso_parse:
     st.warning(aviso_parse)
@@ -208,7 +205,7 @@ if len(problemas) < 112:
 # ---------------------------------------------------------------------------
 # 3. Erros por módulo
 # ---------------------------------------------------------------------------
-st.header("Erros por módulo")
+st.header("Erros por módulo (mapeamento histórico de 10/12/2026)")
 st.dataframe(
     [
         {"módulo / área": "Motor / seletor", "erros": "B-01 (B5), B-04 (SEL-1), B-05 (A7-1), B-06 (FAM-1), B-07 (SEL-2), I-01, I-02, I-40, I-42"},
@@ -255,30 +252,29 @@ if overview:
         width="stretch",
     )
 else:
-    st.write(INDISPONIVEL)
-    st.caption(
-        "Valores verificados na auditoria: banco íntegro, 17 tabelas, "
-        "21.927 linhas (21.923 append-only)."
+    st.write(
+        f"Sem banco nesta fonte ({fonte['source_label']}). "
+        + fonte["explicacao"]
     )
-st.warning(
-    "Ressalvas registradas: B-11 (`-0.0` quebra a cadeia de hashes), "
-    "B-10 (o restore copia antes de verificar) e I-24 "
-    "(`verify_integrity` devolve `ok` com manifesto ausente/divergente). "
-    "A integridade acima não deve ser lida como garantia absoluta."
+st.caption(
+    "Ressalvas do registro histórico (10/12/2026): B-11, B-10 e "
+    "I-24 constavam naquela auditoria; a correção total da Fase 3 "
+    "tratou os defeitos do inventário consolidado. Integridade "
+    "exibida é a da fonte atual, quando presente."
 )
 
 # ---------------------------------------------------------------------------
 # 5. Testes realizados
 # ---------------------------------------------------------------------------
 st.header("Testes realizados")
-test_status = safe_call("get_test_status")
-if test_status is None:
-    test_status = {"tests": 580, "failures": 0,
-                   "source": "auditoria 10/12/2026 (valor verificado)"}
-    st.caption("Status a partir da auditoria (camada de dados indisponível).")
+test_status = safe_call("get_test_status") or {}
 col_t1, col_t2 = st.columns(2)
-col_t1.metric("Testes", test_status.get("tests", INDISPONIVEL))
-col_t2.metric("Falhas", test_status.get("failures", INDISPONIVEL))
+col_t1.metric("Funções test_* no código (contagem automática)",
+              test_status.get("tests", INDISPONIVEL))
+col_t2.metric("Falhas na última execução documentada",
+              test_status.get("failures")
+              if test_status.get("failures") is not None
+              else "ver fonte")
 st.write(f"Fonte: {test_status.get('source', INDISPONIVEL)}")
 
 # ---------------------------------------------------------------------------
@@ -286,15 +282,18 @@ st.write(f"Fonte: {test_status.get('source', INDISPONIVEL)}")
 # ---------------------------------------------------------------------------
 st.header("Pendências")
 st.markdown(
-    "- **52 decisões pendentes (P-01–P-52)** — plano da Etapa 3, "
-    "aguardando decisão.\n"
-    "- **20 upgrades não iniciados (U01–U20)**.\n"
-    "- **14 erratas do B5** — texto canônico proposto, nenhuma executada; "
-    "a tabela `learnings` não tem coluna `correction_of`.\n"
-    "- **63 problemas conhecidos**: 62 confirmados, 0 corrigidos.\n"
-    "- **E1 em aberto**: descritor com 8 chaves bloqueia reexecução "
-    "com N/m novos.\n"
-    "- **Experimento de 90% de acerto**: segue NÃO IDENTIFICADO."
+    "**Pendências atuais conhecidas:**\n"
+    "- Revisão do proprietário/Atlas da Fase 6 e das correções "
+    "deste painel.\n"
+    "- Rentabilidade segue não comprovada; qualquer nova validação "
+    "exige desenho e autorização próprios.\n"
+    "- Relógio da máquina de desenvolvimento fora do limite de 1 s "
+    "bloqueia decisões de simulação até ser disciplinado.\n\n"
+    "**Registro histórico de pendências (10/12/2026, não é a lista "
+    "atual):** 52 decisões P-01–P-52, 20 upgrades não iniciados, "
+    "14 erratas do B5 sem execução, E1 em aberto e experimento de "
+    "90% de acerto não identificado — retrato daquela data, "
+    "superado em parte pela correção da Fase 3 e pelas Fases 4–6."
 )
 reports = safe_call("get_reports")
 if reports:
@@ -309,10 +308,8 @@ git_log = safe_call("get_git_log", 15)
 if git_log:
     st.dataframe(git_log, width="stretch")
 else:
-    st.write(INDISPONIVEL)
-    st.caption(
-        "HEAD auditado: 104bc33 — “Resposta à revisão da Etapa 3 "
-        "(Atlas §15): 14 erratas B5, R1/A7 N=10.000, SAMP-1, impactos, "
-        "conflitos — preparação, sem implementação”."
+    st.write(
+        "Histórico git indisponível neste clone (sem repositório "
+        "git acessível); nenhum commit é inventado."
     )
 st.caption(f"Documento-fonte desta página: {AUDIT_DOC}")
